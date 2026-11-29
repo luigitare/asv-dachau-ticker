@@ -1,3 +1,2403 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASV Ticker – Spielplan &amp; Live-Ticker</title>
+    <!-- PWA: installierbare App ("Zum Home-Bildschirm" / "App installieren") -->
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ASV Ticker" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="logo_c.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="logo_c.png" />
+    <style>
+      :root { font-size: 112.5%; font-family: Inter, system-ui, -apple-system, sans-serif; color: #111827; background: #f4f6f8; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: .75rem; }
+      .topbar {
+        position: sticky; top: 0; z-index: 200;
+        background: #f4f6f8; padding-bottom: .2rem;
+      }
+      .topbar header { position: relative; display: flex; align-items: center; justify-content: space-between; margin-bottom: .4rem; white-space: nowrap; }
+      .logo { height: 40px; width: auto; flex-shrink: 0; display: block; }
+      .mpSep { border-top: 1px solid #e5e7eb; margin: .7rem 0 .2rem; }
+      /* Aufklappliste: eine Karte pro ASV-Spiel heute */
+      .asvheute { display: flex; flex-direction: column; gap: .4rem; margin: 0 0 .55rem; }
+      .asvcard {
+        display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
+        border: 1px solid #d1d5db; background: #fff; border-radius: 10px;
+        padding: .45rem .65rem; font-size: .78rem; cursor: pointer; white-space: nowrap;
+      }
+      .asvcard .klasse { font-weight: 700; color: #1e3a8a; font-size: .72rem; }
+      .asvcard .hc-zeit { font-weight: 700; color: #111827; font-size: .72rem; }
+      .asvcard b { font-weight: 600; color: #374151; }
+      /* Lange Namen: EINE Zeile mit "…" (v71, Nutzer-Wunsch 12.11.):
+         Paarung/Liga schneiden ab, die vollen Namen stehen als
+         Tooltip auf der Karte. Karten bleiben kompakt in H/B. */
+      .asvcard .paarung { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .asvcard b.asv { color: #1e3a8a; }
+      /* geplant: nicht klickbar (noch keine Detail-URL) */
+      .asvcard.inaktiv { cursor: default; }
+      /* LIVE (Ticker angelegt): rot, pulsierend, klickbar */
+      /* LIVE-Karten seit 31.10. NICHT mehr rot als Ganzes: weiss wie
+         geplante, nur der LIVE-Badge (Punkt + Text) ist rot. */
+      .asvcard.live { cursor: pointer; }
+      .asvcard.live .hc-zeit { color: #b91c1c; }
+      .asvcard.live b.asv { color: #1e3a8a; }
+      /* beendet: grau mit Ergebnis, nicht mehr klickbar */
+      .asvcard.done { border-color: #e5e7eb; background: #f9fafb; color: #6b7280; cursor: pointer; }
+      .asvcard.done b { color: #374151; }
+      .asvcard.done b.asv { color: #1e3a8a; }
+      .asvcard .erg { font-weight: 700; color: #111827; font-size: .78rem; }
+      /* v80 (Nutzer-Wunsch 15.11.): ASV-Karten fest ZWEIZEILIG - Zeile 1
+         = Team-Label + Uhrzeit/Status + Liga (rechts, mit "…" gekuerzt),
+         Zeile 2 = Paarung + Ergebnis rechtsbuendig, damit man die
+         Ergebnisse am rechten Rand senkrecht ablesen kann. Gescoped auf
+         .asvheute - Such-/Favoriten-Karten behalten ihr altes Layout. */
+      .asvheute .asvcard { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: .15rem; }
+      .asvheute .asvcard .ac-top { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+      .asvheute .asvcard .ac-top .hcliga { margin-left: auto; flex: 0 1 auto; }
+      .asvheute .asvcard .ac-bottom { display: flex; align-items: baseline; gap: .4rem; }
+      .asvheute .asvcard .ac-bottom .paarung { flex: 0 1 auto; }
+      .asvheute .asvcard .ac-ergebnis { flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: .3rem; margin-left: .2rem; }
+      /* Team-Suche: Eingabefeld + Trefferliste (Modus-Chip "Suche") */
+      .suchwrap { display: flex; flex-direction: column; gap: .4rem; margin: 0 0 .55rem; }
+      .suchinput {
+        width: 100%; border: 2px solid #1e3a8a; border-radius: 10px;
+        padding: .5rem .7rem; font-size: .95rem; background: #fff;
+      }
+      .suchhint { font-size: .72rem; color: #6b7280; }
+      /* Tages-Überschriften in der ASV-Spiele-Liste (02.11.):
+         "Heute" / "Morgen" / "So, 08.11." ueber dem ersten Spiel
+         jedes Tags, dezent wie die Bereichs-Labels. */
+      .taglabel {
+        font-size: .7rem; color: #6b7280; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .05em;
+        margin: .35rem 0 -.05rem; padding-top: .15rem;
+      }
+      .taglabel:first-child { margin-top: 0; }
+      /* v82 (Nutzer-Wunsch 16.11.): aufklappbare Zeile "Vergangene
+         Spiele" ganz oben in der ASV-Spiele-Liste. Standard zugeklappt,
+         Tippen klappt die beendeten Spiele der letzten 2 Tage auf
+         (neuester Tag zuerst). */
+      .vgtoggle {
+        display: flex; align-items: center; gap: .45rem;
+        border: 1px solid #dbe2ea; background: #eef2f7; border-radius: 10px;
+        padding: .5rem .7rem; font-size: .8rem; font-weight: 700;
+        color: #1e3a8a; cursor: pointer; white-space: nowrap;
+      }
+      .vgtoggle .vgzahl {
+        background: #e5e7eb; color: #374151; border-radius: .55rem;
+        padding: 0 .45rem; font-size: .7rem; font-weight: 600;
+      }
+      .vgtoggle .vgpfeil { margin-left: auto; color: #1e3a8a; transition: transform .18s; }
+      .vgtoggle.offen .vgpfeil { transform: rotate(90deg); }
+      /* v83/v84 (Nutzer-Wunsch 16.11.): solange der Block offen ist,
+         ist der Balken DUNKELBLAU hinterlegt wie die angepinnten
+         Karten in der Mannschaftsansicht (#1e3a8a, weisse Schrift) -
+         man sieht sofort, dass die folgenden Karten zum aufgeklappten
+         "Vergangene Spiele"-Block gehoeren. */
+      .vgtoggle.offen { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+      .vgtoggle.offen .vgpfeil { color: #fff; }
+      .vgtoggle.offen .vgzahl { background: rgba(255,255,255,.25); color: #fff; }
+      .vgwrap { margin-bottom: .4rem; }
+      /* Liga-/Wettbewerbs-Name auf den Spiel-Karten (06.11.): dezente
+         kleine Zeile, bricht um, wenn der Name lang ist. */
+      /* Liga-Name auf den Spiel-Karten (v49): dezent grau als Kontext-
+         Zeile – die Paarung ist das Entscheidende und steht fett darunter. */
+      .hcliga { font-size: .7rem; color: #6b7280; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      /* Wettbewerbs-Suche: lange Liga-Namen duerfen in der Karte umbrechen */
+      .suchcards .asvcard b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .suchcards { display: flex; flex-direction: column; gap: .4rem; }
+      /* Gruppierung: eine Karte pro Mannschaft, Spiel-Anzahl + Pfeil */
+      .asvcard .count { font-size: .72rem; color: #6b7280; }
+      .asvcard.live .count { color: #b91c1c; }
+      .asvcard .chev { margin-left: auto; color: #9ca3af; font-size: .75rem; }
+      /* Such-Trefferliste im Menü: bei langen Listen scrollbar */
+      .suchcards { max-height: 45vh; overflow-y: auto; }
+      /* Pin-Anzeige komplett ohne Extra-Zeile (31.10.): Die angepinnte
+         Karte selbst ist blau hinterlegt, erneutes Antippen entfernt
+         den Pin – deshalb gibt es KEINE Pin-Leiste/Chip mehr. */
+      .footer {
+        text-align: center; font-size: .75rem; color: #9ca3af;
+        margin: 1rem 0 4.5rem;
+      }
+      .closebtn {
+        width: 100%; margin-top: .6rem; border: 1px solid #d1d5db; background: #f9fafb;
+        border-radius: 10px; padding: .45rem; font-size: .82rem; cursor: pointer;
+      }
+      /* v88 (Nutzer-Wunsch 16.11.): "✕ Menü schließen" unten STICKY in
+         der Menü-Karte – auf kleinen Handys füllen die Filter-Chips die
+         ganze Karte (Screenshot 16.11.) und der Knopf lag unter dem
+         sichtbaren Bereich. Der Knopf bleibt am gewohnten Platz, ist
+         aber beim Chip-Scrollen immer am unteren Kartenrand sichtbar
+         (Chips laufen unter ihm weg, Schatten nach oben als Kante).
+         v90 (Nutzer-Wunsch 16.11.): DEUTLICHER – dunkelblau wie
+         gepinnte Karten / aufgeklappter VG-Balken (#1e3a8a, weisse
+         Schrift), damit er sofort ins Auge faellt. */
+      .menupanel .card > .closebtn {
+        position: sticky; bottom: -.8rem; z-index: 5;
+        width: calc(100% + 1.6rem); margin: .6rem -.8rem -.8rem;
+        padding: .55rem .8rem;
+        border: 0; border-top: 0;
+        border-radius: 0 0 12px 12px;
+        background: #1e3a8a; color: #fff; font-weight: 700;
+        box-shadow: 0 -6px 14px rgba(31,41,55,.25);
+      }
+      .rowlabel2 { font-size: .65rem; color: #9ca3af; text-transform: uppercase; letter-spacing: .06em; margin: .2rem 0 .35rem; }
+
+      /* Mittiger Menü-Knopf, Menü blendet ÜBER den Inhalt */
+      .menubtn {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        border: 1px solid #d1d5db; background: #fff; border-radius: 999px;
+        padding: .45rem 1.1rem; font-size: .85rem; font-weight: 600; cursor: pointer;
+        display: flex; align-items: center; gap: .4rem;
+      }
+      .menubtn.open { background: #eff6ff; border-color: #2563eb; }
+      /* Runder Info-Knopf (?) oben rechts in der Kopfzeile:
+         links Logo, Mitte Menü/Filter, rechts Info-Button (Intro) */
+      .infobtn {
+        width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
+        border: 1px solid #d1d5db; background: #fff; color: #1e3a8a;
+        font-size: 1.1rem; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .infobtn:active { background: #eff6ff; border-color: #2563eb; }
+      .menupanel {
+        position: absolute; top: calc(100% - .2rem); left: 0; right: 0;
+        opacity: 0; transform: translateY(-6px); pointer-events: none;
+        transition: opacity .2s ease, transform .2s ease;
+      }
+      .menupanel.open { opacity: 1; transform: none; pointer-events: auto; }
+      /* v100 (Nutzer-Wunsch 29.11.): Vollflaechige graue transparente
+         Abdunkelung ueber dem GESAMTEN Inhalt (auch ueber dem
+         Ticker-iframe!), solange das Menue offen ist. Grund: Ein Tipp
+         auf den iframe ging bisher an die eingebettete Seite, der
+         Klick-ausserhalb-Handler bekam ihn nie mit – deshalb "checkte
+         man nicht, dass man auf Menü schließen tippen muss". Mit dem
+         Backdrop ist die Karte die einzige helle Insel: Man erkennt
+         den Inhalt nicht mehr und wird geleitet, iwo hin zu tippen.
+         z-index 150: UEBER dem Inhalt (iframes, Heute-Zeile, floatbar
+         ist bei offenem Menue eh ausgeblendet, v89), UNTER der sticky
+         Topbar (z 200) samt Menue-Karte – das ✕ bleibt klickbar. */
+      .menubackdrop {
+        position: fixed; inset: 0;
+        background: rgba(55, 65, 81, .55);
+        z-index: 150; display: none;
+      }
+      .menubackdrop.open { display: block; }
+      .menupanel .card {
+        padding: .8rem; border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.18);
+        max-height: 75vh; overflow-y: auto;
+      }
+      /* v86 (16.11., Nutzer-Rückmeldung: sticky ✕-Zeile oben wieder
+         ENTFERNT – sah nicht gut aus): Such-Modus = Karte scrollt selbst
+         NICHT mehr (flex-Layout), die Trefferliste füllt den Platz über
+         dem unten liegenden ✕-Knopf – nur EIN Scrollen statt doppelt
+         (vorher Karte 75vh + Liste 45vh, ✕-Knopf unsichtbar). */
+      .menupanel .card.suchmodus { display: flex; flex-direction: column; overflow: hidden; }
+      .menupanel .card.suchmodus #sucheRow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .menupanel .card.suchmodus .suchwrap { flex: 1; min-height: 0; margin: 0; }
+      .menupanel .card.suchmodus .suchcards { max-height: none; flex: 1; min-height: 0; }
+      h1 { font-size: .95rem; margin: 0; display: inline; }
+      .sub { color: #6b7280; font-size: .78rem; margin-left: .35rem; }
+
+      .filterrow { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .4rem; align-items: center; }
+      .filterrow .rowlabel { font-size: .7rem; color: #9ca3af; width: 100%; margin-bottom: -.15rem; }
+      /* Eigene Zeile fuer "Alle ASV-Spiele" ueber den Bereichs-Chips
+         (Nutzer-Wunsch 03.11.): erzwingt den Umbruch in der
+         flex-wrap-Zeile. */
+      .chipzeile { width: 100%; display: flex; flex-wrap: wrap; gap: .4rem; }
+      .chip {
+        position: relative;
+        border: 1px solid #d1d5db; background: #fff; border-radius: 999px;
+        padding: .3rem .7rem; font-size: .8rem; cursor: pointer;
+      }
+      .chip.active { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+      /* Heute-Zahl an Chips (Nutzer-Wunsch 02.11., Position 08.11.):
+         kleines Badge = ASV-Spiele heute in diesem Bereich / dieser
+         Mannschaft. Ueberlappt die obere RECHTE Chip-Ecke (v77,
+         Nutzer-Wunsch 15.11.: rechts statt links). Nur sichtbar
+         wenn > 0. v74 (Nutzer-Wunsch 14.11.): DEZENT als Soft-Pill –
+         hellroter Grund, dunkelrote Zahl statt knallrot/weiss, etwas
+         kleiner und schmaler. */
+      .chipbadge {
+        position: absolute; top: -.45rem; right: -.45rem;
+        min-width: .95rem; padding: 0 .22rem; text-align: center;
+        background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+        border-radius: 999px; font-size: .62rem; font-weight: 700;
+        line-height: 1.2; z-index: 5; box-sizing: content-box;
+      }
+
+      .panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+      .panel.open { grid-template-rows: 1fr; }
+      .panel > div { overflow: hidden; }
+      .panel .filterrow { margin: 0 0 .4rem; padding-top: .1rem; }
+
+      .teamview { margin-top: .75rem; }
+      .teamtitle { font-size: 1rem; font-weight: 700; margin: .25rem 0 .5rem; }
+      .teamtitle small { color: #6b7280; font-weight: 400; }
+
+      .tabbar { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+      .tabbtn {
+        border: 1px solid #d1d5db; background: #fff; border-radius: 8px;
+        padding: .4rem .9rem; font-size: .85rem; cursor: pointer;
+      }
+      .tabbtn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+      .entry { display: none; }
+      .entry.active { display: block; }
+      .tabpane { display: none; }
+      .tabpane.active { display: block; }
+      .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; overflow-x: auto; }
+      .card.wide { border-radius: 10px; padding: .4rem; overflow: visible; }
+      /* Schwebende Steuerung unten rechts (Neu laden) */
+      .floatbar {
+        position: fixed; right: 14px; bottom: 14px; z-index: 300;
+        display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      }
+      .fabbig {
+        border: none; background: #1e3a8a; color: #fff; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,.3);
+        display: flex; align-items: center; justify-content: center;
+        height: 46px; border-radius: 999px; padding: 0 1.1rem; gap: .4rem;
+        font-size: .85rem; font-weight: 600;
+      }
+      /* "Ticker hängt?" als kleine Zeile IM blauen Neu-laden-Knopf */
+      .fabbig { flex-direction: column; gap: .1rem; height: auto; padding: .38rem 1.1rem; }
+      .fabhintline { font-size: .68rem; font-weight: 600; opacity: .85; }
+      /* Runder Teilen-Knopf (ueber "neu laden"): Chrome-uebliches
+         Teilen-Symbol, oeffnet den nativen Share-Dialog */
+      .fabshare {
+        border: none; background: #1e3a8a; color: #fff; cursor: pointer;
+        width: 46px; height: 46px; border-radius: 50%;
+        box-shadow: 0 4px 14px rgba(0,0,0,.3);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .fabshare:active { background: #1d4ed8; }
+      .fabshare svg { width: 24px; height: 24px; }
+
+      /* Pin-URL-Eingabe entfernt (31.10.): Pinnen laeuft nur noch ueber
+         die Heute-Karten (Toggle) bzw. den ✕-Chip. */
+      .ticker-frame { width: 100%; height: min(640px, max(420px, calc(100dvh - 260px))); border: none; background: #fff; }
+      body.noscroll { overflow: hidden; }
+
+      /* Turnier-Ansicht (07.11.): Turnierbaum im Wettbewerb-Modus */
+      .tb-spiel { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px dashed #e5e7eb; padding: .42rem .1rem; font-size: .84rem; color: #111827; font-family: inherit; }
+      /* v59: klickbare Turnier-Zeilen sichtbar kennzeichnen – gleiches
+         Signal wie die Heute-Karten (v47): dezenter blauer Rand + ▶.
+         Geplante Zeilen bleiben ohne Rand (nur gestrichelte Trennlinie). */
+      button.tb-spiel.klick {
+        cursor: pointer;
+        border: 1px solid #93c5fd; border-radius: 8px;
+        background: #fff; padding: .42rem .4rem; margin: .12rem 0;
+      }
+      button.tb-spiel.klick:active { background: #eff6ff; }
+      /* kleiner blauer ▶-Kreis am Zeilenende, nur bei klickbaren Spielen */
+      .tb-go {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.15rem; height: 1.15rem; border-radius: 999px; flex: 0 0 auto;
+        background: #1e3a8a; color: #fff; font-size: .55rem; line-height: 1;
+      }
+      .tb-nr { background: #e0e7ff; color: #1e3a8a; border-radius: .35rem; padding: 0 .38rem; font-size: .7rem; font-weight: 800; flex: 0 0 auto; }
+      /* v71: lange Turnier-Paarungen einzeilig mit "…" abschneiden */
+      .tb-paarung { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tb-uhr { color: #6b7280; font-size: .74rem; flex: 0 0 auto; }
+      .tb-ph { color: #9ca3af; font-style: italic; font-weight: 400; }
+      .tb-res { font-weight: 800; margin-left: auto; flex: 0 0 auto; }
+      .tb-live { color: #b91c1c; }
+      .tb-tab { width: 100%; border-collapse: collapse; font-size: .8rem; margin: .2rem 0 .35rem; }
+      .tb-tab th, .tb-tab td { text-align: left; padding: .24rem .35rem; border-bottom: 1px solid #f1f5f9; }
+      .tb-tab th { color: #6b7280; font-size: .66rem; text-transform: uppercase; font-weight: 600; }
+      .tb-tab td.num, .tb-tab th.num { text-align: right; }
+      .tb-back { display: inline-flex; align-items: center; gap: .35rem; background: #1e3a8a; color: #fff; border: none; border-radius: 999px; padding: .45rem 1rem; font-size: .85rem; font-weight: 600; margin: .2rem 0 .6rem; font-family: inherit; }
+      .tb-back:active { background: #1e40af; }
+      .fallback { margin-top: .6rem; font-size: .82rem; color: #6b7280; display: none; }
+      .fallback a { color: #1e3a8a; }
+      .note { font-size: .78rem; color: #9ca3af; margin-top: 1rem; }
+
+      /* styling, das die BVV-Schnittstelle in die Tabellen schreibt */
+      .vapi table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+      .vapi th, .vapi td { border: 1px solid #e5e7eb; padding: .35rem .5rem; text-align: left; white-space: nowrap; display: table-cell !important; }
+      .vapi th { background: #f1f5f9; }
+      .vapi tr.marked td { background: #eff6ff; font-weight: 600; }
+      .vapi tr.eigenesheimspiel td { background: #fefce8; }
+      .vapi .team, .vapi .teama, .vapi .teamb { display: table-cell !important; max-width: 45vw; white-space: normal !important; }
+      /* Heute-Zeile: Spiele des gewaehlten Wettbewerbs an diesem Tag */
+      #heuteRow { margin: 0 0 .55rem; position: relative; }
+      #heuteRow .rowlabel2 { margin: 0 0 .25rem; }
+      /* Scroll-Hinweis Heute-Zeile (v70, Nutzer-Wunsch 12.11.):
+         (1) Der Scrollbalken der Karten-Zeile ist PERMANENT sichtbar
+             und dezent blau statt grau. (iOS/Safari ignoriert die
+             Individualisierung - dort bleibt es beim Wisch-Balken.)
+         (2) Rechter Rand: dezenter Verlauf in den App-Hintergrund,
+             solange noch Karten folgen (Klasse scrollmehr, JS setzt
+             sie in renderHeuteRow bei Zeilen-Overflow). */
+      .heutecards { scrollbar-width: thin; scrollbar-color: #93c5fd #e5e7eb; }
+      .heutecards::-webkit-scrollbar { height: .35rem; }
+      .heutecards::-webkit-scrollbar-track { background: #e5e7eb; border-radius: 999px; }
+      .heutecards::-webkit-scrollbar-thumb { background: #93c5fd; border-radius: 999px; }
+      #heuteRow.scrollmehr::after {
+        content: ""; position: absolute; top: 0; bottom: .3rem; right: 0;
+        width: 2.2rem; pointer-events: none; z-index: 5;
+        background: linear-gradient(to right, rgba(244, 246, 248, 0), #f4f6f8);
+      }
+      /* Kein Spiel im ±7-Tage-Fenster: dezente Info-Zeile ueber dem Ticker */
+      .keinspiel {
+        font-size: .78rem; color: #6b7280; background: #f9fafb;
+        border: 1px dashed #d1d5db; border-radius: 10px;
+        padding: .45rem .65rem;
+      }
+      .heutecards { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem; }
+      .heutecard {
+        display: flex; flex-direction: column; align-items: stretch; gap: .12rem; flex-shrink: 0;
+        border: 1px solid #d1d5db; background: #fff; border-radius: 10px;
+        padding: .4rem .55rem; font-size: .74rem; cursor: pointer; white-space: normal;
+        min-width: 140px; max-width: 320px;
+      }
+      /* 3-Zeilen-Gegner-Karte (v47): Zeile 1 Status+Datum+▶ / Zeile 2 Liga / Zeile 3 Ort+Gegner+Ergebnis */
+      .hc-top { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
+      /* v93 (Nutzer-Meldung 16.11.): bei geplanten Karten sass die Paarungs-
+         Zeile HOEHER als bei beendeten - das Kalender-Emoji 📅 rendert auf
+         Android mit anderen Hoehen-Metriken als ✅/LIVE-Text, dadurch hatte
+         die Zeile 1 je Kartentyp eine andere Hohe. Feste Zeilenhoehen fuer
+         beide Karten-Zeilen + Emoji auf line-height 1 => alle Karten
+         rendern identisch hoch, egal ob geplant/live/beendet. */
+      .hc-top { line-height: 1.35rem; }
+      .hc-status { font-weight: 700; font-size: .8rem; letter-spacing: .02em; display: flex; align-items: center; gap: .3rem; color: #111827; line-height: 1; }
+      .hc-status.live { color: #b91c1c; }
+      /* Datum/Uhrzeit: normal schwarz statt hellgrau (Nutzer-Wunsch 06.11.) */
+      .hc-datum { color: #111827; font-size: .72rem; font-weight: 600; }
+      /* ▶ statt 📌-Nadel: kleiner blauer Kreis rechts, nur bei klickbaren Spielen */
+      .hc-go {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.15rem; height: 1.15rem; border-radius: 999px; flex: 0 0 auto;
+        background: #1e3a8a; color: #fff; font-size: .55rem; line-height: 1;
+      }
+      .hc-vs { color: #6b7280; flex: 0 0 auto; }
+      /* Zeile 3: volle Paarung Heim – Auswaerts (v48), Ergebnis rechts.
+         v49: Paarung FETT + minimal groesser – Hierarchie: Paarung
+         springt ins Auge, Liga oben dezent, Datum schwarz normal. */
+      .hc-geit { display: flex; align-items: baseline; gap: .3rem; line-height: 1.35rem; }
+      .hc-geit b { font-weight: 800; color: #111827; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+      .hc-geit b.asv { color: #1e3a8a; }
+      /* v92 (Nutzer-Wunsch 16.11.): ASV-Name NIE kuerzen - er schrumpft
+         nicht mit (flex 0 0 auto), nur der Gegner kriegt bei Platznot
+         die Ellipsis (zusaetzlich per JS auf 18 Zeichen gekappt). */
+      .hc-geit b.asv { flex: 0 0 auto; overflow: visible; text-overflow: clip; }
+      .hc-geit .erg { margin-left: auto; flex: 0 0 auto; font-weight: 800; }
+      .heutecard:hover { border-color: #2563eb; background: #eff6ff; }
+      .heutecard.pinned { border-color: #1e3a8a; background: #bfdbfe; }
+      .heutecard .hc-zeit { font-weight: 700; color: #111827; font-size: .72rem; }
+      .heutecard b { font-weight: 600; color: #374151; }
+      .heutecard b.asv { color: #1e3a8a; }
+      /* Noch nicht gestartetes Spiel: Karte nur Anzeige, nicht klickbar
+         (es gibt noch keine Detail-URL im Ticker-Backend) */
+      .heutecard.inaktiv { cursor: default; }
+      .heutecard.inaktiv:hover { border-color: #d1d5db; background: #fff; }
+      /* klickbar (LIVE/beendet): dezenter blauer Rand als Button-Signal */
+      .heutecard.live, .heutecard.done { border-color: #93c5fd; }
+      /* beendet (fi=1): Text normal schwarz statt hellgrau, klickbar -> Ticker-Vergangenheit */
+      .heutecard.done { background: #f9fafb; color: #111827; cursor: pointer; }
+      .heutecard.done:hover { border-color: #2563eb; background: #f3f4f6; }
+      .heutecard.done b { color: #1f2937; }
+      .heutecard.done b.asv { color: #1e3a8a; }
+      .heutecard.done .erg { font-weight: 700; color: #111827; font-size: .78rem; }
+      /* Gepinnt gewinnt IMMER (auch gegen .done/.inaktiv): kräftig blau */
+      .heutecard.done.pinned, .heutecard.live.pinned, .heutecard.inaktiv.pinned {
+        border-color: #1e3a8a; background: #bfdbfe;
+      }
+      .heutecard.done.pinned b, .heutecard.done.pinned .hc-status { color: #1f2937; }
+      /* LIVE-Karte seit 31.10.: weiss wie geplante Karten, nur der
+         LIVE-Badge (pulsierender Punkt + Text) ist rot. Angepinnt
+         (auch LIVE): blauer Ring + hellblauer Grund. */
+      .livedot { width: 9px; height: 9px; border-radius: 999px; background: #dc2626; animation: livepulse 1.4s infinite; flex-shrink: 0; }
+      @keyframes livepulse {
+        0% { box-shadow: 0 0 0 0 rgba(220,38,38,.55); }
+        70% { box-shadow: 0 0 0 7px rgba(220,38,38,0); }
+        100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+      }
+
+      /* ---------------- Intro-Overlay beim allerersten Start ----------------
+         Erscheint genau 1x (localStorage-Flag asvIntroSeen), danach nur
+         noch ueber den Knopf "Kurze Einfuehrung" im Menue. */
+      .introoverlay {
+        position: fixed; inset: 0; z-index: 500;
+        background: rgba(17, 24, 39, .55);
+        display: none; align-items: center; justify-content: center;
+        padding: 1rem;
+      }
+      .introcard {
+        background: #fff; border-radius: 14px; max-width: 330px; width: 100%;
+        padding: 1.1rem 1.1rem .9rem; text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,.3);
+        max-height: 100%; overflow-y: auto;
+      }
+      .introcard .intrologo { height: 56px; width: auto; margin: 0 auto .5rem; display: block; }
+      .introcard h2 { font-size: 1.15rem; margin: 0 0 .2rem; color: #1e3a8a; }
+      .introcard .unter { font-size: .78rem; color: #6b7280; margin: 0 0 .8rem; }
+      .intropunkt {
+        display: flex; align-items: flex-start; gap: .55rem; text-align: left;
+        padding: .5rem .55rem; border: 1px solid #e5e7eb; border-radius: 10px;
+        margin-bottom: .45rem; background: #f9fafb; cursor: pointer;
+      }
+      .intropunkt:hover { border-color: #2563eb; background: #eff6ff; }
+      .intropunkt .ic { font-size: 1.05rem; line-height: 1.2; flex-shrink: 0; }
+      .intropunkt b { display: block; font-size: .82rem; color: #111827; }
+      .intropunkt span { font-size: .74rem; color: #6b7280; }
+      .introfenster {
+        font-size: .72rem; color: #6b7280; background: #eff6ff; border: 1px dashed #93c5fd;
+        border-radius: 8px; padding: .4rem .5rem; margin: .2rem 0 .8rem; text-align: left;
+      }
+      .introlos {
+        display: block; width: 100%; border: 0; border-radius: 10px;
+        background: #1e3a8a; color: #fff; font-size: .95rem; font-weight: 700;
+        padding: .65rem 0; cursor: pointer;
+      }
+      .introlos:active { background: #1d4ed8; }
+      /* v98 (Nutzer-Wunsch 20.11.): Update-Hinweis als NICHT wegklickbares
+         Overlay in der Bildschirm-Mitte, sobald der Service Worker eine
+         neue App-Version bereitgestellt hat. Ein Klick auf "Neu laden"
+         uebernimmt die neue Version und laedt die App genau EINMAL neu
+         (controllerchange). Kein Auto-Reload - es wird nie ungefragt
+         mitten im Live-Spiel neu gestartet. */
+      .updateoverlay {
+        position: fixed; inset: 0; z-index: 550;
+        background: rgba(17, 24, 39, .66);
+        display: none; align-items: center; justify-content: center;
+        padding: 1rem;
+      }
+      .updatecard {
+        background: #fff; border-radius: 14px; max-width: 330px; width: 100%;
+        padding: 1.2rem 1.1rem 1rem; text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,.3);
+      }
+      .updatecard h2 { font-size: 1.15rem; margin: 0 0 .3rem; color: #1e3a8a; }
+      .updatecard p { font-size: .82rem; color: #6b7280; margin: 0 0 1rem; }
+      .updatecard button {
+        display: block; width: 100%; border: 0; border-radius: 10px;
+        background: #1e3a8a; color: #fff; font-size: .95rem; font-weight: 700;
+        padding: .65rem 0; cursor: pointer;
+      }
+      .updatecard button:active { background: #1d4ed8; }
+      .introshare {
+        display: block; width: 100%; margin: .55rem 0 .1rem; padding: .5rem 1rem;
+        border: 1px solid #93c5fd; border-radius: 999px; background: #fff;
+        color: #1e3a8a; font-size: .9rem; font-weight: 600; cursor: pointer;
+      }
+      .introshare:active { background: #eff6ff; }
+    </style>
+  </head>
+  <body>
+    <!-- v100: Abdunkelung hinter dem Menü (muss AUSSERHALB der Topbar
+         liegen, sonst wuerde sie innerhalb deren z-200-Stacking-Kontext
+         auch die Kopfzeile samt ☰-Knopf ueberdecken) -->
+    <div class="menubackdrop" id="menuBackdrop"></div>
+    <div class="topbar">
+      <header>
+        <!-- Original-Vereinslogo, liegt im Repository neben der index.html -->
+        <img class="logo" src="logo_c.svg" alt="ASV Dachau Volleys" />
+        <button class="menubtn" id="menuBtn">☰ <span id="menuBtnLabel">Menü</span></button>
+        <!-- Runder Info-Knopf oben rechts: ruft das Intro erneut auf -->
+        <button class="infobtn" id="introBtn" title="Kurze Einführung">?</button>
+      </header>
+
+      <!-- Menü als Overlay: blendet ÜBER den Inhalt -->
+      <div class="menupanel" id="menuPanel">
+        <div class="card">
+          <div class="rowlabel2">Ansicht</div>
+          <!-- Zeile 0: Modus-Wahl (ersetzt die frueheren Fuss-Buttons) -->
+          <div class="filterrow" id="modeRow"></div>
+          <!-- Zuletzt gesuchte Mannschaften (max. 3): nur im Such-Modus
+               sichtbar (Nutzer-Wunsch 31.10., keine dauerhafte Zeile) -->
+          <div class="rowlabel2" id="favLabel" style="display:none">🕘 Zuletzt gesucht ▾</div>
+          <div class="filterrow" id="favRow" style="display:none"></div>
+          <div class="rowlabel2" id="teamRowsLabel">Mannschaft</div>
+          <!-- Stufe 1: Kategorie -->
+          <div class="filterrow" id="catRow"></div>
+          <!-- Stufe 2: Mannschaft / Altersklasse -->
+          <div class="filterrow" id="grpRow"></div>
+          <!-- Stufe 3: konkretes Team / Wettbewerb -->
+          <div class="filterrow" id="entryRow"></div>
+          <!-- Ansicht-Reiter (v50, Nutzer-Wunsch 06.11.): standen vorher
+               als eigene Leiste UEBER dem Inhalt – jetzt letzte Zeile im
+               Menü, das Team-iframe rueckt bei allen Teams nach oben.
+               Nur bei ASV-Teams gefuellt (fremd = nur Ticker, kein Reiter). -->
+          <div class="rowlabel2" id="tabRowLabel">Ansicht</div>
+          <div class="filterrow" id="tabRow"></div>
+          <!-- Team-Suche (Modus-Chip „🔍 Suche“): Eingabefeld +
+               Mannschafts-Treffer stehen IM MENÜ -->
+          <div id="sucheRow" style="display:none"></div>
+          <button class="closebtn" id="menuCloseBtn">✕ Menü schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Heute-Zeile: Spiele des gewaehlten Teams, die heute stattfinden -->
+    <div id="heuteRow" style="display:none"></div>
+
+    <!-- ASV-Spiele ab heute: Aufklappliste ALLER ASV-Spiele ab heute
+         (inkl. heute Beendeter) bis ans Ende des Index-Fensters,
+         unabhaengig vom gewaehlten Filter, Knopf im Menü -->
+    <div id="asvHeute" style="display:none"></div>
+
+    <div class="teamview" id="teamview"></div>
+
+    <!-- Ohne ASV-Filter: nur der BVV-Ticker mit allen Spielen -->
+    <div class="entry" id="nofilterview">
+      <div class="card wide">
+        <iframe class="ticker-frame" id="nfFrame" title="BVV Live-Ticker – Alle Spiele" allow="fullscreen"></iframe>
+        <p class="fallback">
+          Der Ticker lässt sich hier nicht direkt einbetten –
+          <a href="https://bvv.sams-ticker.de/" target="_blank" rel="noopener">hier in einem neuen Tab öffnen ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <!-- Intro beim allerersten Start: genau 1x (localStorage-Flag asvIntroSeen),
+         spaeter ueber "Kurze Einfuehrung" im Menue erneut aufrufbar -->
+    <div class="introoverlay" id="introOverlay">
+      <div class="introcard">
+        <img class="intrologo" src="logo_c.svg" alt="ASV Dachau Volleys" />
+        <h2>Willkommen beim ASV Ticker!</h2>
+        <p class="unter">Spielpläne, Tabellen &amp; Live-Ticker des ASV Dachau</p>
+        <div class="intropunkt" id="introP-asvteam">
+          <span class="ic">🏐</span>
+          <div><b>„ASV Team"</b><span>Eigene Mannschaft wählen: Live-Ticker, Spielplan, Tabelle</span></div>
+        </div>
+        <div class="intropunkt" id="introP-heute">
+          <span class="ic">🔥</span>
+          <div><b>„Alle ASV"</b><span>Alle Dachau-Spiele ab heute auf einen Blick – im Ticker aufrufbar</span></div>
+        </div>
+        <div class="intropunkt" id="introP-suche">
+          <span class="ic">🔍</span>
+          <div><b>„Suche"</b><span>Jede BVV-Mannschaft finden und deren Ticker anpinnen</span></div>
+        </div>
+        <div class="intropunkt" id="introP-nofilter">
+          <span class="ic">🌐</span>
+          <div><b>„ohne Filter"</b><span>Der komplette BVV-Ticker</span></div>
+        </div>
+        <div class="introfenster">ℹ️ Spiele werden ca. 7 Tage im Voraus und 7 Tage zurück angezeigt.<br />💡 Die vier Punkte oben sind antippbar – du springst direkt in die Ansicht.</div>
+        <button class="introshare" id="introShareBtn">🔗 App weiterempfehlen</button>
+        <button class="introlos" id="introLosBtn">Los geht's!</button>
+      </div>
+    </div>
+
+    <!-- v98: Update-Overlay (neue App-Version) - nicht wegklickbar, Mitte -->
+    <div class="updateoverlay" id="updateOverlay">
+      <div class="updatecard">
+        <h2>🆕 Neue Version</h2>
+        <p>Vom ASV Ticker gibt es eine aktualisierte Version. Einmal neu laden, dann ist alles aktuell.</p>
+        <button id="updateReloadBtn" type="button">🔄 Neu laden</button>
+      </div>
+    </div>
+
+    <!-- Schwebende Steuerung unten rechts über dem Ticker -->
+    <div class="floatbar">
+      <button class="fabshare" id="floatShare" title="Diese Ansicht weitergeben">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><line x1="8.4" y1="10.8" x2="15.6" y2="6.3"/><line x1="8.4" y1="13.2" x2="15.6" y2="17.7"/></svg>
+      </button>
+      <button class="fabbig" id="floatReload" title="Ticker neu laden"><span class="fabhintline">Ticker hängt?</span><span>🔄 neu laden</span></button>
+    </div>
+
+    <p class="note">
+      Datenquelle: BVV-Ergebnisschnittstelle (api.volleyball-bayern.de) ·
+      Live-Ticker: bvv.sams-ticker.de · Spieldetails: volleyball.bayern
+    </p>
+    <p class="footer">
+      Erstellt von S. N. für die ASV Dachau Volleys · Rückmeldung per WhatsApp erbeten 📱<br />
+      <span id="stand">Stand: 27.10.2026</span>
+    </p>
+
+    <script>
+      // ================================================================
+      // KONFIGURATION – alle Mannschaften (BVV-Portal: Hallenergebnisse)
+      // cat:   h = Herren, d = Damen, jm = Jugend m, jw = Jugend w
+      // grp:   Stufe-2-Filter (Mannschafts-Nr. bzw. Altersklasse)
+      // chip:  Beschriftung Stufe 3 (optional, Default: Team-Name kurz)
+      //
+      // 🛠 NEUE MANNSCHAFT HINZUFÜGEN (z. B. neue U16-1-Mannschaft):
+      //   1. BVV-Portal → Digitales → Vereinshomepage → Hallenergebnisse
+      //   2. Dort die Zeile des neuen Teams suchen und kopieren:
+      //      "Wettbewerb Id" → wettbewerb | "Team Id" → teamId
+      //   3. Hier eine Zeile ergänzen (am besten eine ähnliche Zeile
+      //      kopieren und die Werte anpassen), z. B.:
+      //   { cat: "jw", grp: "U16", team: "ASV Dachau III", league: "U16 Bezirksliga weiblich", wettbewerb: "<Wettbewerb-Id>", teamId: "<Team-Id>" },
+      //   4. Fertig – alles andere (Ticker, Spielplan, Tabelle,
+      //      Filter, Auswahl-Gedächtnis) passiert automatisch.
+      //
+      // 🏆 MEISTERSCHAFTEN AB JANUAR (KM / OBB / Südbayrische /
+      //    Bayerische Meisterschaft): erscheinen im Portal nach und
+      //    nach pro Team. Einfach unter der passenden Altersklasse
+      //    (grp) eine Zeile ergänzen und mit "chip" kurz benennen,
+      //    damit Liga und Meisterschaft nebeneinander wählbar sind:
+      //   { cat: "jm", grp: "U16", team: "ASV Dachau II", chip: "OBB-M", league: "OBB Meisterschaft U16 männlich", wettbewerb: "<Wettbewerb-Id>", teamId: "<Team-Id>" },
+      //    Die alte Liga-Zeile kann bleiben (Saison endet ja im Januar).
+      // ================================================================
+      const CONFIG = [
+        // ---------------- HERREN ----------------
+        { cat: "h", grp: "Herren 1", team: "ASV Dachau", league: "2. Bundesliga Süd Männer", chip: "2. Bundesliga", wettbewerb: "0aef379f-c42c-46a4-95e0-60ea4d7ba214", teamId: "82ec9fd4-c66d-4149-ac4d-dc1a33486b13" , ticker: "vbl" },
+        { cat: "h", grp: "Herren 1", team: "ASV Dachau", league: "DVV-Pokal Männer", chip: "DVV-Pokal", wettbewerb: "04eb0acf-5110-48fe-9e05-7adf88822a8c", teamId: "150507cf-b040-4fd2-9e7d-cb7e474b7b4b", ticker: "vbl" },
+        { cat: "h", grp: "Herren 1", team: "ASV Dachau", league: "Pokalrunde Südbayern West Männer", chip: "Pokalrunde", wettbewerb: "b79976b3-1dc7-4c14-a965-9d713b5f2f61", teamId: "dd1a629b-25c8-4172-be66-8d3f20864f28" },
+        { cat: "h", grp: "Herren 1", team: "ASV Dachau", league: "Landespokal Männer", chip: "Landespokal", wettbewerb: "12236641-a81f-4605-8e7f-020185161193", teamId: "688e4da0-f221-4985-9511-39f9f43ab8a1" },
+        { cat: "h", grp: "Herren 2", team: "ASV Dachau II", league: "Dritte Liga Ost Männer", wettbewerb: "3239c1ea-ccad-410d-9205-004695d3f5c6", teamId: "b2ec1478-a06c-4102-8553-77317cf30ee6" , ticker: "dvv" },
+        { cat: "h", grp: "Herren 3", team: "ASV Dachau III", league: "Regionalliga Süd-Ost Männer", chip: "Regionalliga", wettbewerb: "12ad8590-9ed2-4e10-9356-9c296bed5568", teamId: "1e82716a-8750-454c-b87d-adcc7766b7a9" },
+        { cat: "h", grp: "Herren 3", team: "ASV Dachau III", league: "Pokalrunde Südbayern West Männer", chip: "Pokalrunde", wettbewerb: "b79976b3-1dc7-4c14-a965-9d713b5f2f61", teamId: "7aae620c-54ee-4c73-a867-0e0d3714994a" },
+        { cat: "h", grp: "Herren 4", team: "ASV Dachau IV", league: "Landesliga Süd-West Männer", wettbewerb: "71d66706-e82e-4bc8-bd7f-2ce0939496a5", teamId: "1574a5d2-94a2-4956-b58d-4561013b7a2d" },
+        { cat: "h", grp: "Herren 5", team: "ASV Dachau V", league: "Bezirksliga West Männer", wettbewerb: "aea4d3ff-56de-403a-b67d-2fba4bf83fb8", teamId: "7e4a3f5d-980b-4264-a327-77340796c0f4" },
+        { cat: "h", grp: "Herren 6", team: "ASV Dachau VI", league: "Bezirksklasse 2 Männer", wettbewerb: "d5f041f4-9e64-427c-ba0d-a05d4466f98c", teamId: "3ea63380-db5a-4dea-947a-c28dcbcb61de" },
+        { cat: "h", grp: "Herren 7", team: "ASV Dachau VII", league: "Kreisliga 3 Männer", wettbewerb: "e4d55a45-caac-4452-9aee-9c3491273b78", teamId: "305cf183-32a3-4dc9-a5f0-dcff6428c327" },
+        { cat: "h", grp: "Herren 8", team: "ASV Dachau VIII", league: "Kreisliga 3 Männer", wettbewerb: "e4d55a45-caac-4452-9aee-9c3491273b78", teamId: "84934bb5-1eed-429f-b270-82cdc0b9b319" },
+
+        // ---------------- DAMEN ----------------
+        { cat: "d", grp: "Damen 1", team: "ASV Dachau", league: "Dritte Liga Ost Frauen", wettbewerb: "ea2fc469-c865-4b9b-a457-eb9b4debced0", teamId: "d0bb17c3-c076-41a7-b06a-78d347c26e5e" , ticker: "dvv" },
+        { cat: "d", grp: "Damen 2", team: "ASV Dachau II", league: "Landesliga Süd-West Frauen", wettbewerb: "c6bfb1ea-ab19-43cc-b864-ae48865c3c22", teamId: "368c5a41-6a3a-4b95-8371-aa78ef160255" },
+        { cat: "d", grp: "Damen 3", team: "ASV Dachau III", league: "Bezirksliga West Frauen", wettbewerb: "00572b76-b0a6-4730-9b69-965ef2c22335", teamId: "d9de5760-0b7b-4130-9f14-e47fd55e1516" },
+        { cat: "d", grp: "Damen 4", team: "ASV Dachau IV", league: "Bezirksklasse 1 Frauen", wettbewerb: "d14a83b4-3109-4be5-835b-e56282234a5b", teamId: "051f4ba6-1eb6-4831-b8df-da2f21629c0f" },
+        { cat: "d", grp: "Damen 5", team: "ASV Dachau V", league: "Kreisliga 2 Frauen", wettbewerb: "b23cdb6e-d8b2-4c4e-ba3d-f5fbfda2c7fe", teamId: "f0dfa9ca-5a0f-4d3d-833d-23b6ceb32c22" },
+
+        // ---------------- JUGEND MÄNNLICH ----------------
+        { cat: "jm", grp: "U18", team: "ASV Dachau U18 m", league: "U18 Bezirksliga männlich", wettbewerb: "10a79288-fe8b-4f68-b35f-577e9dbb1987", teamId: "f552c499-db61-4a15-afe2-b0237ce06d13" },
+        { cat: "jm", grp: "U18", team: "ASV Dachau U18 m II", league: "U18 Bezirksliga männlich", wettbewerb: "10a79288-fe8b-4f68-b35f-577e9dbb1987", teamId: "34256a90-9aba-4e32-96f4-c9b8d0a54ec2" },
+        { cat: "jm", grp: "U18", team: "ASV Dachau III", league: "U18 Kreisliga 1 männlich", wettbewerb: "811f8864-166e-49ef-8246-e6607b936e63", teamId: "33d188cb-e1cc-4b8a-aef8-35ebae02f6fa" },
+        { cat: "jm", grp: "U16", team: "ASV Dachau", league: "U16 Südliga 1 männlich", wettbewerb: "c1368ade-ef29-4276-8802-4255b08f0b04", teamId: "a690fcee-6def-4a06-8844-4abc3bb5dfef" },
+        { cat: "jm", grp: "U16", team: "ASV Dachau II", league: "U16 Südliga 1 männlich", wettbewerb: "c1368ade-ef29-4276-8802-4255b08f0b04", teamId: "f4b20613-a02d-4acb-a3cd-caf761a3b087" },
+        { cat: "jm", grp: "U16", team: "ASV Dachau III", league: "U16 Südliga 3/4 männlich", wettbewerb: "697b5a4a-09ad-4d03-9ceb-67c25998e305", teamId: "73465466-072c-4b9f-a07f-b398c2971070" },
+        { cat: "jm", grp: "U14", team: "ASV Dachau", league: "U14 Bezirksliga männlich", wettbewerb: "fe310796-a70d-4803-b6da-16c6d96b600c", teamId: "8823de48-becc-48ea-aa0b-de9a070e9f47" },
+        { cat: "jm", grp: "U14", team: "ASV Dachau II", chip: "ASV II (BL)", league: "U14 Bezirksliga männlich", wettbewerb: "fe310796-a70d-4803-b6da-16c6d96b600c", teamId: "53120ed9-82cd-40bf-967c-1c7ac6d0714a" },
+        { cat: "jm", grp: "U14", team: "ASV Dachau II", chip: "ASV II (BK)", league: "U14 Bezirksklasse männlich", wettbewerb: "17dc9b92-85ce-439e-b131-61f5731038db", teamId: "834f340c-154f-4e5f-99f5-8c37ff205c02" },
+        { cat: "jm", grp: "U14", team: "ASV Dachau III", league: "U14 Bezirksklasse männlich", wettbewerb: "17dc9b92-85ce-439e-b131-61f5731038db", teamId: "d718aaca-30ea-4739-86dc-810e043f4461" },
+        { cat: "jm", grp: "U13", team: "ASV Dachau", league: "U13 OBB Bezirksliga/Bezirksklasse männlich", wettbewerb: "9e4b2072-f6a5-4baa-96ff-338f9a6f4cd2", teamId: "9d214264-3a85-4ec1-a29a-0b2a658c0675" },
+        { cat: "jm", grp: "U13", team: "ASV Dachau II", league: "U13 OBB Bezirksliga/Bezirksklasse männlich", wettbewerb: "9e4b2072-f6a5-4baa-96ff-338f9a6f4cd2", teamId: "5cbbcab8-9b68-48e2-bd91-8da8e5f28dcc" },
+        { cat: "jm", grp: "U13", team: "ASV Dachau III", league: "U13 OBB Bezirksliga/Bezirksklasse männlich", wettbewerb: "9e4b2072-f6a5-4baa-96ff-338f9a6f4cd2", teamId: "cf075d5c-8aa5-4a7e-a6cd-57be013f9ca7" },
+        { cat: "jm", grp: "U13", team: "ASV Dachau IV", league: "U13 OBB Bezirksliga/Bezirksklasse männlich", wettbewerb: "9e4b2072-f6a5-4baa-96ff-338f9a6f4cd2", teamId: "6cdbfc3f-854d-40ff-9849-d5161716ae6c" },
+        { cat: "jm", grp: "U12", team: "ASV Dachau", league: "U12 Kreisliga 4 männlich", wettbewerb: "b8c74624-00ff-40b5-9925-19a539d9307d", teamId: "b16d5394-1ecc-4692-921f-9fab62df92f6" },
+        { cat: "jm", grp: "U12", team: "ASV Dachau II", league: "U12 Kreisliga 3 männlich", wettbewerb: "099601cc-2ace-4f35-972d-ef030a587b39", teamId: "26cb64d0-5814-411a-b288-f2bc7f81b616" },
+        { cat: "jm", grp: "U12", team: "ASV Dachau III", league: "U12 Kreisliga 4 männlich", wettbewerb: "b8c74624-00ff-40b5-9925-19a539d9307d", teamId: "2d34fb80-901e-40bc-9700-304508825c8a" },
+        { cat: "jm", grp: "U12", team: "ASV Dachau IV", league: "U12 Kreisliga 4 männlich", wettbewerb: "b8c74624-00ff-40b5-9925-19a539d9307d", teamId: "48f650cd-515e-40cc-a2e0-17bc3e694c16" },
+        { cat: "jm", grp: "U12", team: "ASV Dachau V", league: "U12 Kreisliga 3 männlich", wettbewerb: "099601cc-2ace-4f35-972d-ef030a587b39", teamId: "7181717f-f547-471d-a6e9-435104f920a9" },
+
+        // ---------------- JUGEND WEIBLICH ----------------
+        { cat: "jw", grp: "U20", team: "ASV Dachau", league: "Regionalmeisterschaft SO U20 weiblich", wettbewerb: "c65fa4de-5361-4ae9-a15c-5810a5ad0252", teamId: "43ec99d0-1521-4224-8444-1cc91acd283f" },
+        { cat: "jw", grp: "U20", team: "ASV Dachau II", league: "U20 Bezirksliga weiblich", wettbewerb: "d0b78033-2e7c-491d-ac72-1e71f059b8a5", teamId: "8f88770c-e359-4cf3-91de-9f6620371167" },
+        { cat: "jw", grp: "U20", team: "ASV Dachau III", league: "U20 Bezirksklasse 1 weiblich", wettbewerb: "906589ab-7222-4fbd-9f1b-12b36862517b", teamId: "bc3dbf98-e90e-46a8-82e5-98539f2df30d" },
+        { cat: "jw", grp: "U20", team: "ASV Dachau IV", league: "U20 Kreisliga 2 weiblich", wettbewerb: "d1148f44-a0fb-4476-aca5-a5e3aaa2b478", teamId: "871ee80e-47fe-47aa-a75c-2db1f4a66c8e" },
+        { cat: "jw", grp: "U18", team: "ASV Dachau II", league: "U18 Bezirksliga weiblich", wettbewerb: "02920109-4d15-4522-8b8a-7fcbb8b99c8b", teamId: "6be0c866-c57b-414a-9484-8ddf188777dd" },
+        { cat: "jw", grp: "U18", team: "ASV Dachau III", league: "U18 Bezirksklasse 2 weiblich", wettbewerb: "cd907f3d-a1b3-41c9-b95e-96deab1cc61f", teamId: "e681ea51-6577-4c0b-b08e-f3ae3fefa46d" },
+        { cat: "jw", grp: "U18", team: "ASV Dachau IV", league: "U18 Kreisliga 4 weiblich", wettbewerb: "8c3056e7-a665-40c9-97b1-c847329e6fb7", teamId: "052562d3-191b-4216-bc28-2e5a536b3841" },
+        { cat: "jw", grp: "U16", team: "ASV Dachau II", league: "U16 Bezirksliga weiblich", wettbewerb: "c7a7d183-b089-47c4-a0b8-cf7c625acf4a", teamId: "9d1d1f61-f8a9-4119-a96f-5db53f20c8e4" },
+        { cat: "jw", grp: "U16", team: "ASV Dachau III", league: "U16 Bezirksklasse 1 weiblich", wettbewerb: "4e072a0c-8b29-4ab3-b771-a881ec13a085", teamId: "c3872cef-745b-46f5-8394-7bacf748552a" },
+        { cat: "jw", grp: "U14", team: "ASV Dachau", league: "U14 Bezirksliga weiblich", wettbewerb: "92040698-62a0-4624-8eb5-8e8159210cb7", teamId: "bf39aabb-7cd9-4718-ab9d-548c1bcdeecd" },
+        { cat: "jw", grp: "U14", team: "ASV Dachau II", league: "U14 Bezirksklasse 1 weiblich", wettbewerb: "c5402641-3050-4552-9940-a66129e9ef71", teamId: "b19ee961-e908-4792-b1eb-fabe650e8e43" },
+        { cat: "jw", grp: "U14", team: "ASV Dachau III", league: "U14 Bezirksklasse 1 weiblich", wettbewerb: "c5402641-3050-4552-9940-a66129e9ef71", teamId: "fb015bbf-372c-4932-81fc-b55d024d295a" },
+        { cat: "jw", grp: "U13", team: "ASV Dachau", league: "U13 Kreisliga West weiblich", wettbewerb: "e377847f-0db9-47f0-b500-2b3ee8ae40c2", teamId: "f89f2bb1-a036-4549-96d2-3672d9490806" },
+        { cat: "jw", grp: "U13", team: "ASV Dachau II", league: "U13 Kreisliga West weiblich", wettbewerb: "e377847f-0db9-47f0-b500-2b3ee8ae40c2", teamId: "31eb997b-4879-4313-8095-486aa629a29f" },
+        { cat: "jw", grp: "U13", team: "ASV Dachau III", league: "U13 Kreisliga West weiblich", wettbewerb: "e377847f-0db9-47f0-b500-2b3ee8ae40c2", teamId: "76d4424e-f35a-456f-b2e1-cd29fc4c0e0c" },
+        { cat: "jw", grp: "U12", team: "ASV Dachau", league: "U12 Kreisliga West weiblich", wettbewerb: "9883e3cd-c1ea-45ec-93c4-0d439ec372f4", teamId: "22014cb0-8ca0-410c-9dd4-5f74c51cf5d7" },
+        { cat: "jw", grp: "U12", team: "ASV Dachau II", league: "U12 Kreisliga West weiblich", wettbewerb: "9883e3cd-c1ea-45ec-93c4-0d439ec372f4", teamId: "c57102ca-7468-43f7-8c1b-b0cdc1a13c55" },
+      ];
+
+      // Ticker-Hosts je Quelle: BVV (Standard), VBL (2. Bundesliga),
+      // DVV (3. Ligen + DVV-Pokal). Detail-URL = <host>/detail/<matchId>.
+      // Zuordnung erfolgt über die matchSeries-UUID des Wettbewerbs
+      // (Feld "ticker" in CONFIG). Alles ohne "ticker" bleibt BVV.
+      const TICKER_HOSTS = {
+        bvv: "https://bvv.sams-ticker.de",
+        vbl: "https://www.vbl-ticker.de",
+        dvv: "https://dvv.sams-ticker.de",
+      };
+      const TICKER_OF_SERIES = {};
+      CONFIG.forEach((c) => { if (c.ticker) TICKER_OF_SERIES[c.wettbewerb] = c.ticker; });
+      function tickerDetailUrl(m) {
+        const host = TICKER_HOSTS[(m && m.series && TICKER_OF_SERIES[m.series]) || "bvv"] || TICKER_HOSTS.bvv;
+        return host + "/detail/" + m.id;
+      }
+
+      const CATS = [
+        { id: "h", label: "Herren" },
+        { id: "d", label: "Damen" },
+        { id: "jm", label: "Jugend M" },
+        { id: "jw", label: "Jugend W" },
+      ];
+      // Reihenfolge der Stufe-2-Filter
+      const GRP_ORDER = { jm: ["U12", "U13", "U14", "U16", "U18"], jw: ["U12", "U13", "U14", "U16", "U18", "U20"] };
+
+      const TICKER_BASE = "https://bvv.sams-ticker.de/matchseries/";
+      // Ticker-ID pro Eintrag: Standard = Wettbewerb-Id aus dem Portal.
+      // Für Ligen, bei denen der Ticker diese ID nicht kennt (zeigt
+      // dann "heutige Spiele" von allen Ligen), die richtige
+      // Matchseries-UUID im Eintrag als "tickerId" nachtragen
+      // (im Ticker auf die Liga navigieren und die URL kopieren).
+      const tickerIdOf = (t) => t.tickerId || t.wettbewerb;
+
+      // ---------------- Angepinnte Spiel-Ticker ----------------
+      // Pro Team kann eine Detail-URL (bvv.sams-ticker.de/detail/...)
+      // gespeichert werden: Beim Laden startet der Ticker dann direkt
+      // in diesem Spiel und überlebt Neuladen/Tab schließen.
+      const PIN_KEY = "asv-dachau-pins-v1";
+      let pins = {};
+      try { pins = JSON.parse(localStorage.getItem(PIN_KEY) || "{}") || {}; } catch (e) { pins = {}; }
+      function pinOf(idx) { return pins[String(idx)] || ""; }
+      function setPin(idx, url) {
+        if (url) pins[String(idx)] = url; else delete pins[String(idx)];
+        try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch (e) { }
+      }
+      function targetSrc(t) { return pinOf(t.idx) || t.externalUrl || (TICKER_BASE + tickerIdOf(t)); }
+      // ---------------- Auswahl-Status ----------------
+      // Beim Start: nichts ausgewählt. Falls gespeichert, wird die
+      // letzte Auswahl aus dem localStorage wiederhergestellt
+      // (überlebt Tab schließen & Browser-Neustart, ohne Cookie-Alarm).
+      let state = { cat: null, grp: null, entry: null, noFilter: false, asvHeute: false, asvKat: null, search: false, fremd: null, wettb: null, lastCat: null, lastGrpByCat: {}, lastEntryByGrp: {} };
+      const STORE_KEY = "asv-dachau-auswahl-v1";
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+        if (saved && typeof saved === "object") state = Object.assign(
+          { cat: null, grp: null, entry: null, noFilter: false, asvHeute: false, asvKat: null, search: false, fremd: null, wettb: null, lastCat: null, lastGrpByCat: {}, lastEntryByGrp: {} }, saved
+        );
+      } catch (e) { /* ignorieren */ }
+      // Such-Modus nie als Startzustand wiederherstellen (Eingabefeld
+      // wäre nach Neuladen ohnehin leer)
+      state.search = false;
+
+      function rememberGrp(cat, grp) { state.lastGrpByCat[cat] = grp; }
+      function rememberEntry(cat, grp, idx) {
+        state.lastEntryByGrp[cat + "|" + grp] = idx;
+        rememberGrp(cat, grp);
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ }
+      }
+
+      // ---------------- Views vorbereiten ----------------
+      const teamview = document.getElementById("teamview");
+
+      // Für jeden Config-Eintrag einen (versteckten) Container bauen.
+      // Alle .vapi-Container existieren von Anfang an, damit das
+      // BVV-Skript sie beim Laden füllen kann; die iframes werden
+      // erst beim ersten Anzeigen geladen (Performance).
+      CONFIG.forEach((t, i) => {
+        t.idx = i;
+        const el = document.createElement("div");
+        el.className = "entry";
+        el.id = "entry-" + i;
+        el.innerHTML = `
+          <div class="tabpane" id="e-${i}-ticker">
+            <div class="card wide">
+              <iframe class="ticker-frame" title="BVV Live-Ticker ${t.league}" allow="fullscreen"></iframe>
+              <p class="fallback">
+                Der Ticker lässt sich hier nicht direkt einbetten –
+                <a class="fallback-link" target="_blank" rel="noopener">hier in einem neuen Tab öffnen ↗</a>
+              </p>
+            </div>
+          </div>
+          ${t.wettbewerb ? `
+          <div class="tabpane" id="e-${i}-spiele">
+            <div class="card">
+              <div class="vapi"
+                   data-wettbewerb="${t.wettbewerb}"
+                   data-typ="spiele"
+                   data-vapi-teams="[${t.teamId}]"
+                   data-vapi-teamfilter="[${t.teamId}]"
+                   data-vapi-heimspielkennzeichen="(H)">
+              </div>
+            </div>
+
+          </div>
+          <div class="tabpane" id="e-${i}-tabelle">
+            <div class="card">
+              <div class="vapi"
+                   data-wettbewerb="${t.wettbewerb}"
+                   data-typ="tabelle"
+                   data-vapi-teams="[${t.teamId}]">
+              </div>
+            </div>
+          </div>` : ""}`;
+        teamview.appendChild(el);
+        t.el = el;
+
+        // Klick außerhalb des Menüs schließt das Overlay
+      document.addEventListener("click", (ev) => {
+        if (!menuOpen) return;
+        if (menuPanel.contains(ev.target) || menuBtn.contains(ev.target)) return;
+        menuOpen = false;
+        if (state.search) state.search = false; // Suche lebt im Menü
+        navDismissNext = true; // v56: Schließen ist kein Vorwärts-Schritt
+        renderAll();
+      });
+
+        // Neu laden: wird vom schwebenden Knopf unten rechts ausgelöst
+        el._reload = () => {
+          const f = el.querySelector(".ticker-frame");
+          const src = targetSrc(t);
+          f.src = "about:blank";
+          setTimeout(() => { f.src = src; }, 50);
+        };
+
+        // Spiel im eigenen Ticker-iframe laden (Klick auf Heute-Karte):
+        // Pin auf dieses Spiel setzen und den Ticker darauf umschalten
+        el._pinTo = (url) => {
+          setPin(t.idx, url);
+          const f = el.querySelector(".ticker-frame");
+          f.src = "about:blank";
+          setTimeout(() => { f.src = url; }, 50);
+        };
+        // Pin entfernen (Toggle-Klick auf die angepinnte Karte): Ticker
+        // zeigt wieder die Liga-Uebersicht, Karte wird wieder weiss
+        el._pinDel = () => {
+          setPin(t.idx, "");
+          const f = el.querySelector(".ticker-frame");
+          f.src = "about:blank";
+          setTimeout(() => { f.src = targetSrc(t); }, 50);
+        };
+      });
+
+      // Kurz-Label für Stufe 3: "ASV Dachau III" -> "ASV III" usw.
+      const shortLabel = (team) => team
+        .replace("ASV Dachau U18 m II", "ASV U18 II")
+        .replace("ASV Dachau U18 m", "ASV U18 I")
+        .replace("ASV Dachau VIII", "ASV VIII")
+        .replace("ASV Dachau VII", "ASV VII")
+        .replace("ASV Dachau VI", "ASV VI")
+        .replace("ASV Dachau V", "ASV V")
+        .replace("ASV Dachau IV", "ASV IV")
+        .replace("ASV Dachau III", "ASV III")
+        .replace("ASV Dachau II", "ASV II")
+        .replace("ASV Dachau", "ASV I");
+
+      // ---------------- Auswahl: klassische Chip-Reihen im Menü ----------------
+      const menuBtn = document.getElementById("menuBtn");
+      const menuBtnLabel = document.getElementById("menuBtnLabel");
+      const menuPanel = document.getElementById("menuPanel");
+      const tabRow = document.getElementById("tabRow");
+      // Menü beim ersten Besuch ohne Auswahl automatisch öffnen
+      let menuOpen = state.entry === null && !state.fremd && !state.noFilter && !state.asvHeute;
+      menuBtn.onclick = () => {
+        const warOffen = menuOpen;
+        menuOpen = !menuOpen;
+        // Menü wieder geöffnet + fremde Mannschaft gewählt: die ganze
+        // Suche (Eingabefeld + Treffer) direkt wieder aufklappen
+        // (Nutzer-Wunsch 31.10.) – state.search wurde beim Auswählen
+        // des Teams beendet, sonst bliebe nur die Modus-Zeile sichtbar.
+        if (menuOpen && state.fremd) state.search = true;
+        // v56: Menü SCHLIESSEN ist kein "Vorwärts"-Schritt – der
+        // Android-Zurück-Button darf das Menü nicht wieder öffnen.
+        if (warOffen) navDismissNext = true;
+        renderAll();
+      };
+      const closeMenu = () => {
+        menuOpen = false;
+        // Die Suche läuft IM Menü: Menü schließen beendet sie und
+        // zeigt die bisherige Auswahl wieder an
+        if (state.search) state.search = false;
+        navDismissNext = true; // v56: Schließen ist kein Vorwärts-Schritt
+        renderAll();
+      };
+      document.getElementById("menuCloseBtn").onclick = closeMenu;
+
+      // ---------------- Intro beim allerersten Start ----------------
+      // Erscheint genau 1x (localStorage-Flag), danach nie wieder von
+      // selbst – nur noch ueber "Kurze Einfuehrung" im Menue.
+      const introOverlay = document.getElementById("introOverlay");
+      const INTRO_KEY = "asvIntroSeen";
+      function zeigeIntro() {
+        introOverlay.style.display = "flex";
+        // v56: eigener History-Eintrag, damit der Android-Zurück-Button
+        // nur das Intro schließt statt die App zu verlassen.
+        try { history.pushState({ asvNavIntro: true }, "", location.href); } catch (e) { }
+      }
+      function schliesseIntro() {
+        introOverlay.style.display = "none";
+        try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) { /* Storage gesperrt: Intro kommt beim naechsten Start wieder, harmlos */ }
+      }
+      document.getElementById("introBtn").onclick = zeigeIntro;
+      document.getElementById("introLosBtn").onclick = schliesseIntro;
+      // App weiterempfehlen: nativer Teilen-Dialog (WhatsApp & Co.),
+      // Fallback ohne Web Share API: Link in die Zwischenablage kopieren
+      document.getElementById("introShareBtn").onclick = (ev) => {
+        ev.stopPropagation();
+        const daten = { title: "ASV Ticker", text: "🏐 Volleyball-Ergebnisse & Live-Ticker aller BVV-Teams – vom ASV Dachau:", url: "https://luigitare.github.io/asv-dachau-ticker/" };
+        const btn = ev.currentTarget;
+        if (navigator.share) {
+          navigator.share(daten).catch(() => {});
+        } else {
+          try {
+            navigator.clipboard.writeText(daten.url);
+            btn.textContent = "✅ Link kopiert!";
+            setTimeout(() => { btn.textContent = "🔗 App weiterempfehlen"; }, 2000);
+          } catch (e) {}
+        }
+      };
+      // Intro-Punkte sind antippbar (Nutzer-Wunsch 31.10.): Direkt in den
+      // jeweiligen Modus springen – gleiche Logik wie die Modus-Chips in
+      // renderModeRow().
+      document.getElementById("introP-asvteam").onclick = (ev) => {
+        ev.stopPropagation(); // sonst schliesst der document-Klick-Listener das Menü wieder
+        schliesseIntro();
+        state.noFilter = false;
+        state.asvHeute = false; state.asvKat = null;
+        state.search = false;
+        state.fremd = null;
+        state.wettb = null;
+        // Letzten Bereich + Mannschaft vorwahlen wie beim "ASV Team"-Chip
+        if (state.cat === null && state.lastCat) {
+          state.cat = state.lastCat;
+          const g = state.lastGrpByCat[state.cat];
+          if (g && grpsOfCat(state.cat).includes(g)) {
+            state.grp = g;
+            const en = state.lastEntryByGrp[state.cat + "|" + g];
+            if (en !== null && en !== undefined && CONFIG[en] && CONFIG[en].cat === state.cat && CONFIG[en].grp === g) state.entry = en;
+          }
+        }
+        renderAll();
+      };
+      document.getElementById("introP-heute").onclick = (ev) => {
+        ev.stopPropagation(); // sonst schliesst der document-Klick-Listener das Menü wieder
+        schliesseIntro();
+        state.noFilter = false;
+        state.asvHeute = true;
+        state.asvKat = null; // Intro-Punkt "alle ASV-Spiele heute": immer ungefiltert
+        state.search = false;
+        state.fremd = null;
+        state.wettb = null;
+        state.tab = "ticker";
+        menuOpen = false;
+        renderAll();
+      };
+      document.getElementById("introP-suche").onclick = (ev) => {
+        ev.stopPropagation(); // sonst schliesst der document-Klick-Listener das Menü wieder
+        schliesseIntro();
+        state.noFilter = false;
+        state.asvHeute = false; state.asvKat = null;
+        state.search = true;
+        state.wettb = null;
+        suchFokus = true;
+        menuOpen = true;
+        renderAll();
+      };
+      document.getElementById("introP-nofilter").onclick = (ev) => {
+        ev.stopPropagation(); // sonst schliesst der document-Klick-Listener das Menü wieder
+        schliesseIntro();
+        state.noFilter = true;
+        state.asvHeute = false; state.asvKat = null;
+        state.search = false;
+        state.fremd = null;
+        state.wettb = null;
+        state.cat = null; state.grp = null; state.entry = null;
+        menuOpen = false;
+        renderAll();
+      };
+      try { if (!localStorage.getItem(INTRO_KEY)) zeigeIntro(); } catch (e) { zeigeIntro(); }
+
+      // Ohne ASV-Filter: nur der BVV-Ticker mit allen Spielen
+      const noFilterView = document.getElementById("nofilterview");
+      const nfFrame = document.getElementById("nfFrame");
+      const floatReload = document.getElementById("floatReload");
+      const floatShare = document.getElementById("floatShare");
+      const floatBar = document.querySelector(".floatbar");
+      // Schwebender Knopf: nur in der Ticker-Ansicht sinnvoll
+      function updateFloatbar() {
+        const tickerActive = !state.search && (state.noFilter
+          || ((state.entry !== null || !!state.fremd) && (state.tab || "ticker") === "ticker")
+          || (state.wettb && state.wettb.detail)); // Turnier-Spiel-Detail: iframe via asvHeuteRow
+        // Teilen-Knopf bleibt immer sichtbar (jede Ansicht ist teilbar),
+        // Neu-laden + Hinweis nur in der Ticker-Ansicht sinnvoll
+        // v89 (Nutzer-Wunsch 16.11.): Menü offen = komplette Floatbar
+        // ausblenden – die schwebenden Knöpfe lagen ÜBER dem geöffneten
+        // Menü (Kollision mit dem sticky ✕-Knopf unten). Beim Schließen
+        // kommen sie automatisch zurück (updateFloatbar läuft in jedem
+        // renderAll, auch beim Menü-Öffnen/-Schließen).
+        floatBar.style.display = menuOpen ? "none" : "flex";
+        floatReload.style.display = tickerActive ? "flex" : "none";
+      }
+      // Schwebender Knopf wirkt auf die gerade aktive Ansicht
+      floatReload.onclick = () => {
+        // Turnier-Spiel-Detail: iframe direkt neu laden
+        if (state.wettb && state.wettb.detail) {
+          const fr = asvHeuteRow.querySelector(".ticker-frame");
+          if (fr) { const u = fr.src; fr.src = "about:blank"; setTimeout(() => { fr.src = u; }, 30); }
+          return;
+        }
+        const act = document.querySelector(".entry.active");
+        if (act && act._reload) act._reload();
+      };
+      // ---------------- Fixierter oberer Teil (07.11., v55) ----------------
+      // In Ticker-Ansichten (Team-Ticker, ohne Filter, Turnier-Spiel-
+      // Detail) soll der Bereich UEBER dem iframe NICHT wegscrollbar
+      // sein (Nutzer-Wunsch): Seiten-Scroll wird gesperrt (body.noscroll)
+      // und der Haupt-Ticker-iframe wird bis zum unteren Fensterrand
+      // gestreckt - nur der iframe-Inhalt scrollt intern. Ansichten ohne
+      // iframe (Turnierbaum, Listen, Spielplan/Tabelle) scrollen normal.
+      let tbLockAktiv = false;
+      function hauptTickerFrame() {
+        if (state.wettb && state.wettb.detail) return asvHeuteRow.querySelector(".ticker-frame");
+        if (state.noFilter) return nfFrame;
+        if ((state.entry !== null || !!state.fremd) && (state.tab || "ticker") === "ticker" && !state.search)
+          return document.querySelector(".entry.active .ticker-frame");
+        return null;
+      }
+      function fixiereTicker() {
+        const fr = hauptTickerFrame();
+        const sichtbar = !!(fr && fr.offsetParent !== null);
+        document.querySelectorAll(".ticker-frame").forEach((f) => { if (f !== fr) f.style.height = ""; });
+        if (sichtbar) {
+          if (!tbLockAktiv) { tbLockAktiv = true; document.body.classList.add("noscroll"); window.scrollTo(0, 0); }
+          const top = fr.getBoundingClientRect().top;
+          fr.style.height = Math.max(300, window.innerHeight - top - 6) + "px";
+        } else if (tbLockAktiv) {
+          tbLockAktiv = false;
+          document.body.classList.remove("noscroll");
+        }
+      }
+      window.addEventListener("resize", () => { if (tbLockAktiv) fixiereTicker(); });
+      // ---------------- Teilen (runder Knopf) + Deep-Links ----------------
+      // Der Link oeffnet beim Empfaenger dieselbe Ansicht: ?q= Suche,
+      // ?team= ASV-Mannschaft (ueber die Wettbewerb-Id), ?fremd= fremdes
+      // Team (series|teamId|Name) - ohne dass er selbst suchen muss.
+      const APP_URL = "https://luigitare.github.io/asv-dachau-ticker/";
+      function deepLink() {
+        if (state.search && suchText.trim()) return APP_URL + "?q=" + encodeURIComponent(suchText.trim());
+        if (state.fremd) return APP_URL + "?fremd=" + state.fremd.series + "|" + state.fremd.teamId + "|" + encodeURIComponent(state.fremd.name);
+        if (state.entry !== null && CONFIG[state.entry]) return APP_URL + "?team=" + CONFIG[state.entry].wettbewerb;
+        return APP_URL;
+      }
+      function shareDaten() {
+        // Nutzer-Wunsch 12.11.: Teilen-Text IMMER gleich, egal aus welcher
+        // Ansicht geteilt wird – nur die URL ist der passende Deep-Link.
+        return { title: "ASV Ticker", text: "🏐 ASV Ticker – Spielplan, Ergebnisse und Live-Ticker:", url: deepLink() };
+      }
+      floatShare.onclick = (ev) => {
+        ev.stopPropagation();
+        const daten = shareDaten();
+        if (navigator.share) {
+          navigator.share(daten).catch(() => {});
+        } else {
+          try {
+            navigator.clipboard.writeText(daten.text + " " + daten.url);
+            floatShare.style.background = "#16a34a";
+            floatShare.title = "✅ Link kopiert!";
+            setTimeout(() => { floatShare.style.background = ""; floatShare.title = "Diese Ansicht weitergeben"; }, 2000);
+          } catch (e) {}
+        }
+      };
+      // Die drei Modus-Buttons (Zeile 0 im Menü) werden in renderModeRow()
+      // gerendert – hier nur die View-Referenzen, die schon gebraucht wurden.
+      noFilterView._reload = () => {
+        nfFrame.src = "about:blank";
+        setTimeout(() => { nfFrame.src = nfTargetSrc(); }, 50);
+      };
+
+      // Pin für die "Ohne ASV-Filter"-Ansicht (eigener Speicherplatz):
+      // keine Pin-Leiste mehr (31.10.) – Alt-Pins laufen einfach mit,
+      // der Ticker oeffnet sie direkt, Chip/Toggle gibt es hier nicht.
+      const NF_URL = "https://bvv.sams-ticker.de/";
+      function nfTargetSrc() { return pinOf("nofilter") || NF_URL; }
+
+      const catRow = document.getElementById("catRow");
+      const grpRow = document.getElementById("grpRow");
+      const entryRow = document.getElementById("entryRow");
+
+      function chip(label, active, onclick, badge) {
+        const b = document.createElement("button");
+        b.className = "chip" + (active ? " active" : "");
+        b.textContent = label;
+        // Heute-Zahl anhaengen (nur wenn > 0), siehe .chipbadge
+        if (badge && badge > 0) {
+          const z = document.createElement("span");
+          z.className = "chipbadge";
+          z.textContent = badge;
+          b.appendChild(z);
+        }
+        // stopPropagation: Klicks im Menür dürfen nie als "außerhalb"
+        // gewertet werden (das Overlay-Karten-Innere wird bei jedem
+        // Klick neu gerendert, sonst würde das Menü scheinbar willkürlich
+        // zugehen)
+        b.onclick = (ev) => { ev.stopPropagation(); onclick(); };
+        return b;
+      }
+
+      function grpsOfCat(cat) {
+        const set = [...new Set(CONFIG.filter((e) => e.cat === cat).map((e) => e.grp))];
+        const order = GRP_ORDER[cat];
+        set.sort((a, b) => order ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, "de", { numeric: true }));
+        return set;
+      }
+
+      // Auto-Auswahl: Gibt es im gewaehlten Bereich nur EINE Mannschaft
+      // (grp) oder nur EINEN Wettbewerb (entry), wird diese direkt
+      // vorausgewaehlt (z. B. Damen: Mannschaft -> Liga in einem Klick).
+      function autoAdvance(cat) {
+        const grps = grpsOfCat(cat);
+        if (state.grp === null && grps.length === 1) {
+          state.grp = grps[0];
+          rememberGrp(cat, grps[0]);
+        }
+        if (state.grp !== null) {
+          const entries = CONFIG.filter((e) => e.cat === cat && e.grp === state.grp);
+          if (state.entry === null && entries.length === 1) {
+            state.entry = entries[0].idx;
+            rememberEntry(cat, state.grp, entries[0].idx);
+          }
+        }
+      }
+
+      // ---------------- Modus-Zeile (Zeile 0 des Menüs) ----------------
+      // Modi: ASV Team, Alle ASV-Spiele, 🔍 Suche, ohne Filter
+      // (ohne Filter = alle BVV-Spiele heute, ganz rechts - 31.10.).
+      const modeRow = document.getElementById("modeRow");
+      const teamRowsLabel = document.getElementById("teamRowsLabel");
+      function renderModeRow() {
+        modeRow.innerHTML = "";
+        modeRow.appendChild(chip("ASV Team", !state.noFilter && !state.search && !state.fremd && !state.wettb, () => {
+          state.noFilter = false;
+          state.asvHeute = false; state.asvKat = null;
+          state.search = false;
+          state.fremd = null; // fremde Mannschaft abwählen
+          state.wettb = null; // Wettbewerb-Ansicht verlassen
+          // Letzten Bereich + Mannschaft direkt wieder vorwählen
+          // (Nutzer-Wunsch 31.10.): "ASV Team" zeigt sofort die letzte
+          // Auswahl, statt dass man erst Herren/Damen/Jugend anklicken
+          // muss. Grp/Entry kommen aus den last*-Maps.
+          if (state.cat === null && state.lastCat) {
+            state.cat = state.lastCat;
+            const g = state.lastGrpByCat[state.cat];
+            if (g && grpsOfCat(state.cat).includes(g)) {
+              state.grp = g;
+              const en = state.lastEntryByGrp[state.cat + "|" + g];
+              if (en !== null && en !== undefined && CONFIG[en] && CONFIG[en].cat === state.cat && CONFIG[en].grp === g) state.entry = en;
+            }
+          }
+          renderAll(); // Menü bleibt offen -> Mannschaft wie gewohnt wählen
+        }));
+        modeRow.appendChild(chip("🔍 Suche", !!(state.search || state.fremd || state.wettb), () => {
+          state.noFilter = false;
+          state.asvHeute = false; state.asvKat = null;
+          state.wettb = null;
+          state.search = true;
+          suchFokus = true; // Suchfeld direkt fokussieren (Tastatur öffnet sich)
+          menuOpen = true; // Suche läuft IM MENÜ: offen lassen
+          renderAll();
+        }));
+        modeRow.appendChild(chip("ohne Filter", !!state.noFilter, () => {
+          state.noFilter = true;
+          state.asvHeute = false; state.asvKat = null;
+          state.search = false;
+          state.fremd = null;
+          state.wettb = null;
+          state.cat = null; state.grp = null; state.entry = null;
+          menuOpen = false;
+          renderAll();
+        }));
+      }
+
+      // ---------------- Heute-Zahlen an den Chips (02.11.) ----------------
+      // Kleines rotes Zahl-Badge an Bereichs-/Mannschafts-Chips: wie viele
+      // ASV-Spiele heute in diesen Bereich/diese Mannschaft fallen.
+      // Nutzt denselben Abgleich wie die ASV-heute-Liste (Index +
+      // configForMatch), Badge nur wenn > 0.
+      function asvHeuteSpiele() {
+        if (!tickerIndex || !tickerIndex.length) return [];
+        const heute = berlinTag(Date.now());
+        return tickerIndex.filter((m) => m.tag === heute &&
+          ((m.t1r && m.t1r.includes("ASV Dachau")) || (m.t2r && m.t2r.includes("ASV Dachau"))));
+      }
+      function asvHeuteCount(spiele, pred) {
+        return spiele.filter((m) => { const t = configForMatch(m); return t && pred(t, m); }).length;
+      }
+
+      function renderCatRow() {
+        const heuteSpiele = asvHeuteSpiele();
+        catRow.innerHTML = '<div class="rowlabel">1 · Bereich</div>';
+        // "Alle ASV-Spiele" bekommt ab v44 eine EIGENE Zeile ueber den
+        // Bereichs-Chips (Nutzer-Wunsch 03.11.: 1. Zeile Alle ASV-Spiele,
+        // 2. Zeile Herren/Damen/Jugend m/w). Seit v66 stehen "Alle
+        // maennlich" (Herren + Jugend m) und "Alle weiblich" (Damen +
+        // Jugend w) daneben (Nutzer-Wunsch 12.11.) – state.asvKat
+        // schraenkt die Liste auf den Bereich ein.
+        const alleZeile = document.createElement("div");
+        alleZeile.className = "chipzeile";
+        alleZeile.appendChild(chip("Alle ASV", !!state.asvHeute && !state.asvKat, () => {
+          state.noFilter = false;
+          state.asvHeute = true;
+          state.asvKat = null;
+          state.search = false;
+          state.fremd = null;
+          state.wettb = null;
+          state.tab = "ticker"; // Spielplan/Tabelle-Tabs sind in diesem Modus weg
+          menuOpen = false;
+          renderAll();
+        }, heuteSpiele.length));
+        alleZeile.appendChild(chip("Alle männlich", !!state.asvHeute && state.asvKat === "m", () => {
+          state.noFilter = false;
+          state.asvHeute = true;
+          state.asvKat = "m";
+          state.search = false;
+          state.fremd = null;
+          state.wettb = null;
+          state.tab = "ticker";
+          menuOpen = false;
+          renderAll();
+        }, asvHeuteCount(heuteSpiele, (t) => t.cat === "h" || t.cat === "jm")));
+        alleZeile.appendChild(chip("Alle weiblich", !!state.asvHeute && state.asvKat === "w", () => {
+          state.noFilter = false;
+          state.asvHeute = true;
+          state.asvKat = "w";
+          state.search = false;
+          state.fremd = null;
+          state.wettb = null;
+          state.tab = "ticker";
+          menuOpen = false;
+          renderAll();
+        }, asvHeuteCount(heuteSpiele, (t) => t.cat === "d" || t.cat === "jw")));
+        catRow.appendChild(alleZeile);
+        CATS.forEach((c) => {
+          catRow.appendChild(chip(c.label, state.cat === c.id && !state.asvHeute, () => {
+            state.noFilter = false; // ASV-Auswahl aktiv -> Normalmodus
+            state.asvHeute = false; state.asvKat = null;
+            state.search = false;
+            state.fremd = null;
+            state.wettb = null;
+            state.cat = c.id;
+            state.lastCat = c.id; // fuer "ASV Team"-Klick: letzten Bereich vorwahlen
+            const g = state.lastGrpByCat[c.id];
+            state.grp = (g && grpsOfCat(c.id).includes(g)) ? g : null;
+            state.entry = state.grp !== null ? (state.lastEntryByGrp[c.id + "|" + state.grp] ?? null) : null;
+            autoAdvance(c.id);
+            renderAll();
+          }, asvHeuteCount(heuteSpiele, (t) => t.cat === c.id)));
+        });
+      }
+
+      function renderGrpRow() {
+        const heuteSpiele = asvHeuteSpiele();
+        grpRow.innerHTML = '<div class="rowlabel">2 · Mannschaft / Altersklasse</div>';
+        if (state.cat === null) return;
+        grpsOfCat(state.cat).forEach((g) => {
+          grpRow.appendChild(chip(g, state.grp === g, () => {
+            state.grp = g;
+            state.fremd = null;
+            state.wettb = null;
+            rememberGrp(state.cat, g);
+            state.entry = state.lastEntryByGrp[state.cat + "|" + g] ?? null;
+            autoAdvance(state.cat);
+            renderAll();
+          }, asvHeuteCount(heuteSpiele, (t) => t.cat === state.cat && t.grp === g)));
+        });
+      }
+
+      // (v72, Nutzer-Wunsch 14.11.): Laeuft gerade ein Spiel dieser
+      // Mannschaft LIVE (heute)? Gibt das frueheste zurueck, sonst null.
+      // teamId matcht ueber alle Wettbewerbe (Liga + Pokal), ohne
+      // teamId Fallback ueber den Teamnamen (wie istTeam in der
+      // Heute-Zeile).
+      function liveSpielHeute(e) {
+        if (!tickerIndex || !tickerIndex.length) return null;
+        const heuteT = berlinTag(Date.now());
+        const tid = e.teamId || "";
+        const nName = normTeam(e.team);
+        const treffer = tickerIndex.filter((m) =>
+          (m.an && !m.fi && m.tag === heuteT) &&
+          (tid ? (m.t1i === tid || m.t2i === tid)
+               : (normTeam(m.t1r) === nName || normTeam(m.t2r) === nName)));
+        treffer.sort((a, b) => a.date - b.date);
+        return treffer[0] || null;
+      }
+      function renderEntryRow() {
+        const heuteSpiele = asvHeuteSpiele();
+        entryRow.innerHTML = '<div class="rowlabel">3 · Team / Wettbewerb</div>';
+        if (state.grp === null) return;
+        CONFIG.filter((e) => e.cat === state.cat && e.grp === state.grp).forEach((e) => {
+          const label = e.chip || shortLabel(e.team);
+          entryRow.appendChild(chip(label, state.entry === e.idx, () => {
+            state.entry = e.idx;
+            state.fremd = null;
+            state.wettb = null;
+            rememberEntry(state.cat, state.grp, e.idx);
+            // (v72, Nutzer-Wunsch 14.11.): Laeuft ein Spiel dieser
+            // Mannschaft gerade LIVE? Dann direkt vorauswaehlen - Pin
+            // aufs Spiel setzen, der Ticker oeffnet es. Ein bereits
+            // gesetzter Pin wird NICHT ueberschrieben; ohne LIVE-Spiel
+            // bleibt alles wie bisher.
+            if (!pinOf(e.idx)) {
+              const ls = liveSpielHeute(e);
+              if (ls && e.el && e.el._pinTo) e.el._pinTo(tickerDetailUrl(ls));
+            }
+            renderAll(); // Menü bleibt offen (Schließen nur explizit)
+          }, heuteSpiele.filter((m) => configForMatch(m) === e).length));
+        });
+      }
+
+      function grpsOfCat(cat) {
+        const set = [...new Set(CONFIG.filter((e) => e.cat === cat).map((e) => e.grp))];
+        const order = GRP_ORDER[cat];
+        set.sort((a, b) => order ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, "de", { numeric: true }));
+        return set;
+      }
+
+      // ---------------- Fremde Mannschaft (aus der Suche) ----------------
+      // Die Auswahl einer fremden Mannschaft wird NICHT in state.entry
+      // gelegt (dort liegen CONFIG-Indexnummern), sondern separat in
+      // state.fremd = { name, klasse, series, teamId, liga }. Die Ansicht
+      // zeigt NUR den Live-Ticker (Spielplan/Tabelle gibt es fuer fremde
+      // Teams nicht - die BVV-Schnittstelle liefert dem Widget-Key keine
+      // Daten dafuer, Nutzer-Rueckmeldung 31.10.); der Container wird
+      // erst bei Bedarf gebaut.
+      function fremdPinKey(f) { return "fremd|" + f.series + "|" + f.teamId; }
+      function currentEntry() {
+        if (state.fremd) return fremdEintrag(state.fremd);
+        if (state.entry !== null) return CONFIG[state.entry];
+        return null;
+      }
+      let fremdEl = null;   // gebauter DOM-Container
+      let fremdKey = "";    // series|teamId des gebauten Containers
+      function fremdEintrag(f) {
+        const key = f.series + "|" + f.teamId;
+        if (fremdEl && fremdKey === key) return fremdEl;
+        if (fremdEl) fremdEl.remove();
+        const el = document.createElement("div");
+        el.className = "entry";
+        el.id = "entry-fremd";
+        el.innerHTML = `
+          <div class="tabpane" id="e-fremd-ticker">
+            <div class="card wide">
+              <iframe class="ticker-frame" title="BVV Live-Ticker ${escHtml(f.liga || "")}" allow="fullscreen"></iframe>
+              <p class="fallback">
+                Der Ticker lässt sich hier nicht direkt einbetten –
+                <a class="fallback-link" target="_blank" rel="noopener">hier in einem neuen Tab öffnen ↗</a>
+              </p>
+            </div>
+          </div>
+          `;
+        teamview.appendChild(el);
+        fremdEl = el;
+        fremdKey = key;
+        const pinKey = fremdPinKey(f);
+        const zielSrc = () => pinOf(pinKey) || (TICKER_BASE + f.series);
+        el._reload = () => {
+          const fr = el.querySelector(".ticker-frame");
+          fr.src = "about:blank";
+          setTimeout(() => { fr.src = zielSrc(); }, 50);
+        };
+        el._pinTo = (url) => {
+          setPin(pinKey, url);
+          const fr = el.querySelector(".ticker-frame");
+          fr.src = "about:blank";
+          setTimeout(() => { fr.src = url; }, 50);
+        };
+        // Pin entfernen (Toggle-Klick auf die angepinnte Karte)
+        el._pinDel = () => {
+          setPin(pinKey, "");
+          const fr = el.querySelector(".ticker-frame");
+          fr.src = "about:blank";
+          setTimeout(() => { fr.src = zielSrc(); }, 50);
+        };
+        return el;
+      }
+
+      function showEntry() {
+        document.querySelectorAll(".entry").forEach((p) => p.classList.remove("active"));
+        // Such-Modus: unten GAR KEINE Ansicht (kein iframe, kein Lazy-Load
+        // des 18-MB-Tickers) – die bisherige Auswahl bleibt aber erhalten
+        // und ist nach dem Zurückschalten auf „ASV Team“ sofort wieder da.
+        if (state.search) return;
+        // "Alle ASV heute": zunaechst GAR kein iframe (Nutzer-Wunsch
+        // 31.10.) - der Ticker kommt erst mit der Spiel-Auswahl.
+        if (state.asvHeute) return;
+        // Wettbewerb-Ansicht: gleiche Logik - kein iframe, erst mit
+        // der Spiel-Auswahl (Klick wechselt auf die Mannschaft).
+        if (state.wettb) return;
+        if (state.noFilter) {
+          noFilterView.classList.add("active");
+          const nfSrc = nfTargetSrc();
+          if (!nfFrame.src || nfFrame.src === "about:blank") nfFrame.src = nfSrc;
+          return;
+        }
+        // Fremde Mannschaft (aus der Suche): gleiche Ansicht wie ein ASV-Team
+        if (state.fremd) {
+          const t = fremdEintrag(state.fremd);
+          t.classList.add("active");
+          t.querySelectorAll(".tabpane").forEach((p) => p.classList.remove("active"));
+          const pane = t.querySelector("#e-fremd-" + (state.tab || "ticker"));
+          if (pane) pane.classList.add("active");
+          else t.querySelector("#e-fremd-ticker").classList.add("active");
+          const frEl = t.querySelector(".ticker-frame");
+          const src = pinOf(fremdPinKey(state.fremd)) || (TICKER_BASE + state.fremd.series);
+          // Ohne Spiel im ±7-Tage-Fenster (und ohne Pin) KEIN Ticker-iframe
+          if (teamOhneSpiel(t, state.fremd)) {
+            if (frEl.src !== "about:blank") frEl.src = "about:blank";
+            frEl.style.display = "none";
+          } else {
+            frEl.style.display = "";
+            if (frEl.src !== src && frEl.src !== "about:blank") frEl.src = src;
+            if (!frEl.src) frEl.src = src;
+          }
+          t.querySelector(".fallback-link").href = src;
+          return;
+        }
+        if (state.entry === null) return;
+        const t = CONFIG[state.entry];
+        t.el.classList.add("active");
+        // Aktive Ansicht (Tab) gemäß globaler Auswahl setzen
+        t.el.querySelectorAll(".tabpane").forEach((p) => p.classList.remove("active"));
+        const pane = t.el.querySelector("#e-" + t.idx + "-" + (state.tab || "ticker"));
+        if (pane) pane.classList.add("active");
+        else t.el.querySelector("#e-" + t.idx + "-ticker").classList.add("active");
+        // Ticker-iframe lazy laden (nur beim ersten Anzeigen) und beim
+        // Teamwechsel frische Daten holen; Ziel = angepinntes Spiel
+        // oder Liga-Ansicht
+        const f = t.el.querySelector(".ticker-frame");
+        const src = targetSrc(t);
+        // Nutzer-Wunsch 31.10.: Ohne Spiel im ±7-Tage-Fenster (Index
+        // geladen, kein Treffer) und ohne angepinntes Spiel erscheint
+        // KEIN Live-Ticker-iframe – die "keinspiel"-Zeile uebernimmt
+        // die Info ueber dem Tickerbereich.
+        if (teamOhneSpiel(t, null)) {
+          if (f.src !== "about:blank") f.src = "about:blank";
+          f.style.display = "none";
+        } else {
+          f.style.display = "";
+          if (f.src !== src && f.src !== "about:blank") f.src = src;
+          if (!f.src) f.src = src;
+        }
+        // Fallback-Link aktuell halten
+        t.el.querySelector(".fallback-link").href = src;
+      }
+
+      // Ansicht-Chips (Live-Ticker / Spielplan / Tabelle) im Menü
+      const TABS = [
+        { id: "ticker", label: "📡 Live-Ticker" },
+        { id: "spiele", label: "📅 Spielplan" },
+        { id: "tabelle", label: "📊 Tabelle" },
+      ];
+      function renderTabRow() {
+        tabRow.innerHTML = "";
+        if (!state.tab) state.tab = "ticker";
+        // Bei fremden Mannschaften und externen Einträgen gibt es
+        // keinen Spielplan/Tabelle -> nur den Ticker-Reiter zeigen
+        const cur = currentEntry();
+        const tabs = (state.fremd || (cur && cur.externalUrl)) ? TABS.filter((x) => x.id === "ticker") : TABS;
+        tabs.forEach((tb) => {
+          tabRow.appendChild(chip(tb.label, state.tab === tb.id, () => {
+            state.tab = tb.id;
+            showEntry();
+            saveState();
+            renderAll();
+          }));
+        });
+      }
+
+      // Platzhalter, wenn noch nichts ausgewählt ist
+      function renderPlaceholder() {
+        let ph = document.getElementById("placeholder");
+        if (!ph) {
+          ph = document.createElement("div");
+          ph.id = "placeholder";
+          ph.className = "card";
+          ph.style.display = "none";
+          ph.innerHTML = '👋 Tippe oben auf <b>☰ Menü</b> und wähle deine Mannschaft – Live-Ticker, Spielplan und Tabelle erscheinen sofort.';
+          teamview.appendChild(ph);
+        }
+        ph.style.display = (state.entry === null && !state.fremd && !state.noFilter && !state.asvHeute && !state.wettb && !state.search) ? "block" : "none";
+      }
+
+      // ---------------- Heute-Zeile unter der Tab-Leiste ----------------
+      // tickerIndex: schlanker Live-Ticker-Index (ticker-index.json).
+      // WOHLBEACHTET: Hier deklariert, weil renderHeuteRow
+      // es schon beim ersten renderAll() liest - eine spaetere let-
+      // Deklaration waere Temporal-Dead-Zone und wuerde den App-Start
+      // crashen (gefixt 29.10.).
+      let tickerIndex = null; // null = noch nicht geladen, [] = fehlgeschlagen/leer
+      // Liga-Infos je Wettbewerb aus ticker-index.json (neu seit 30.10.):
+      // { "<matchSeries-Id>": { n: Liga-Name, g: MALE/FEMALE, c: Klasse } }
+      let tickerLigen = {};
+      // Zeigt die Spiele des ausgewaehlten Wettbewerbs, die HEUTE
+
+      // stattfinden (aus dem Ticker-Index). Antippen pinnt das Spiel
+      // an: der Live-Ticker-Reiter laedt dann genau dieses Spiel.
+      const heuteRow = document.getElementById("heuteRow");
+      const escHtml = (s) => (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      function berlinTag(ts) {
+        return new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ts));
+      }
+      // Zeigt ALLE Spiele der gewaehlten Mannschaft aus dem Ticker-Index
+      // (Zeitfenster ca. ±7 Tage, Liga- UND Pokal-Spiele, da per teamId
+      // ueber alle Wettbewerbe gematcht wird), aufsteigend nach Datum
+      // (Nutzer-Wunsch 31.10.). Gilt fuer ASV-Teams UND fremde
+      // Mannschaften aus der Suche gleichermassen. Antippen pinnt das
+      // Spiel an: der Live-Ticker-Reiter laedt dann genau dieses Spiel.
+      // Die Karte traegt ihren Kontext selbst (kein graues Label mehr):
+      //  - geplant: weiss, Badge "📅 Heute/Datum · HH:MM", Paarung, 📌
+      //  - ANGELEGT (Ticker existiert, fi!=1): dieselbe Karte wird rot mit
+      //    pulsierendem Punkt, Badge "LIVE" – die Karte IST der Button
+      //  - beendet (fi=1): grau mit Satz-Ergebnis, klickbar fuer die
+      //    Ticker-Vergangenheit
+      //  - angepinnt: roter Ring um die Karte
+      // Hat die gewaehlte Mannschaft (ASV-CONFIG-Eintrag t ODER fremdes
+      // Team fr) KEIN Spiel im geladenen Ticker-Index (±7 Tage)?
+      // true nur, wenn der Index tatsaechlich geladen ist und keine
+      // Treffer vorliegen – waehrend des Ladens (null) oder bei
+      // fehlgeschlagenem Abruf ([]) bleibt alles beim alten Verhalten.
+      function teamOhneSpiel(t, fr) {
+        if (!tickerIndex || !tickerIndex.length) return false;
+        const tid = fr ? (fr.teamId || "") : (t.teamId || "");
+        const nName = normTeam(fr ? fr.name : t.team);
+        const gefunden = tickerIndex.some((m) =>
+          tid ? (m.t1i === tid || m.t2i === tid)
+              : (normTeam(m.t1r) === nName || normTeam(m.t2r) === nName));
+        return !gefunden;
+      }
+      function renderHeuteRow() {
+        heuteRow.innerHTML = "";
+        heuteRow.style.display = "none";
+        heuteRow.classList.remove("scrollmehr");
+        if ((state.entry === null && !state.fremd) || state.noFilter || state.asvHeute || state.wettb || state.search) return;
+        if (!tickerIndex || !tickerIndex.length) return;
+        const fr = state.fremd;
+        const t = currentEntry(); // fremd: gebautes DOM-Element, sonst CONFIG-Eintrag
+        if (!t) return;
+        // Team-Identitaet: teamId matcht Spiele ueber ALLE Wettbewerbe
+        // (Liga + Pokal); ohne teamId Fallback ueber den Teamnamen.
+        // (normTeam ist hier sicher nutzbar: tickerIndex ist geladen,
+        // das komplette Script ist also durchgelaufen – keine TDZ.)
+        const tid = fr ? (fr.teamId || "") : (t.teamId || "");
+        const nName = normTeam(fr ? fr.name : t.team);
+        const istTeam = (m) =>
+          (tid ? (m.t1i === tid || m.t2i === tid)
+               : (normTeam(m.t1r) === nName || normTeam(m.t2r) === nName));
+        // Reihenfolge (Nutzer-Wunsch 14.11.): LIVE-Spiele vorne, dann
+        // alles von HEUTE (kommende aufsteigend, danach die heutigen
+        // beendeten), erst danach die kommenden Tage - beendete Spiele
+        // vergangener Tage ganz ans Ende.
+        const heuteSort = berlinTag(Date.now());
+        const rang = (m) => {
+          if (m.an && !m.fi) return 0;
+          if (m.tag === heuteSort) return m.fi ? 2 : 1;
+          return m.fi ? 4 : 3;
+        };
+        // v95 (Nutzer-Wunsch 20.11.): Beendete Spiele erscheinen in der
+        // Heute-Zeile nur noch bis 5 Tage NACH dem Spieltag (ein
+        // Samstagsspiel ist also bis Ende Donnerstag sichtbar, ab Freitag
+        // faellt es automatisch raus). LiveData-Vergleich per Berlin-Tag
+        // (gleicher Mechanik wie heuteSort) – LIVE- und geplante Spiele
+        // sind nie aelter als heute und bleiben unberuehrt.
+        const vgGrenze = berlinTag(Date.now() - 5 * 24 * 60 * 60 * 1000);
+        const spiele = tickerIndex.filter(istTeam).filter((m) => m.tag >= vgGrenze).sort((a, b) => rang(a) - rang(b) || a.date - b.date);
+        // v96 (Nutzer-Wunsch 20.11.): VERWAISTE PINS AUTOMATISCH ENTFERNEN.
+        // Pins verfielen bisher NIE (31.10.-Beschluss, "laufen still mit") –
+        // bleibt das gepinnte Spiel aber dauerhaft weg (Geisterspiel, das
+        // der Backend nicht mehr liefert, oder per 5-Tage-Grenze gefiltert),
+        // zeigte der Ticker das tote Spiel fuer immer im iframe. Gehoert die
+        // Pin-URL zu keiner Karte mehr, die in der Heute-Zeile sichtbar ist,
+        // verfaellt der Pin jetzt automatisch. Laeuft VOR showEntry() in
+        // renderAll, deshalb greift der aufgeraeumte Stand sofort im iframe.
+        const pinKeyVorab = fr ? fremdPinKey(fr) : t.idx;
+        const altePinUrl = pinOf(pinKeyVorab);
+        if (altePinUrl && !spiele.some((m) => tickerDetailUrl(m) === altePinUrl)) setPin(pinKeyVorab, "");
+        if (!spiele.length) {
+          // Kein Spiel der gewaehlten Mannschaft im ±7-Tage-Fenster:
+          // Info-Zeile ueber dem Ticker – und der Live-Ticker (iframe)
+          // bleibt weg. Ausnahme: ein Spiel ist per URL angepinnt,
+          // dann bleibt der Ticker natuerlich sichtbar (31.10.).
+          const pk = fr ? fremdPinKey(fr) : t.idx;
+          const pinAktiv = !!pinOf(pk);
+          const frame = fr ? t.querySelector(".ticker-frame")
+                           : (t.el ? t.el.querySelector(".ticker-frame") : null);
+          heuteRow.innerHTML = '<div class="keinspiel">ℹ️ Im Zeitraum ± 7 Tagen findet kein Spiel statt.</div>';
+          heuteRow.style.display = "block";
+          if (frame) {
+            if (frame.src !== "about:blank") frame.src = "about:blank";
+            frame.style.display = "none";
+          }
+          return;
+        }
+        const zeitFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+        const tagDatumFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+        const heute = berlinTag(Date.now());
+        const pinKey = fr ? fremdPinKey(fr) : t.idx;
+        // v73 (Nutzer-Wunsch 14.11.): Die gepinnte Karte ist nur BLAU,
+        // wenn auch wirklich der Live-Ticker-Reiter aktiv ist. In
+        // Spielplan/Tabelle wirkt das Blau sonst wie "selektiert".
+        // Der Pin selbst bleibt erhalten (nur Optik). Reine Ticker-
+        // Ansichten ohne Reiter (fremd / externalUrl) zeigen immer blau.
+        const tickerSichtbar = fr ? true : !!((state.tab || "ticker") === "ticker" || (t && t.externalUrl));
+        const pinZu = (url) => { if (fr) { if (t._pinTo) t._pinTo(url); } else if (t.el && t.el._pinTo) t.el._pinTo(url); };
+        const wrap = document.createElement("div");
+        wrap.className = "heutecards";
+        spiele.forEach((m) => {
+          const url = tickerDetailUrl(m);
+          const pinAktiv = tickerSichtbar && pinOf(pinKey) === url;
+          // Zustaende (Nutzer-Regel 29.10./30.10.): geplant = unklickbar,
+          // ANGELEGT = rot & klickbar (i.d.R. schon beim Aufwaermen),
+          // beendet = klickbar fuer die Ticker-Vergangenheit.
+          const live = !!(m.an && !m.fi);
+          const fertig = !!m.fi;
+          const istHeute = m.tag === heute;
+          const zeit = zeitFmt.format(new Date(m.date));
+          const tagDatum = tagDatumFmt.format(new Date(m.date)); // z. B. "Sa., 31.10."
+          // Spielstand NUR bei beendeten Spielen (Nutzer-Wunsch 31.10.):
+          // der Live-Zwischenstand im Index ist nie aktuell genug.
+          const ergFertig = (m.fi && m.sp1 !== undefined && m.sp2 !== undefined) ? m.sp1 + ":" + m.sp2 : "";
+          const card = document.createElement("button");
+          card.className = "heutecard" + (live ? " live" : "") + (fertig ? " done" : "") + (pinAktiv ? " pinned" : "") + (!live && !fertig ? " inaktiv" : "");
+          // Karten-Design (v91, Nutzer-Wunsch 16.11.): ZWEIZEILIGE Karte,
+          // noch enger fuer lange Namen:
+          //   Zeile 1: Status-Icon (LIVE ausgeschrieben rot / ✅ / 📅)
+          //            + Datum·Uhrzeit + ▶ bei klickbaren Spielen
+          //   Zeile 2: Heim – Auswaerts (Spielfeld-Reihenfolge, ASV
+          //            blau) + Satz-Ergebnis (rechts)
+          // Liga-Zeile ENTFERNT (steht weiter im Tooltip), und in der
+          // Paarung wird "ASV Dachau" nur hier ANZEIGE-maessig zu
+          // "ASV" gekuerzt ("ASV Dachau II" -> "ASV II") - Logik,
+          // Filter und Tooltip nutzen weiter den vollen Namen.
+          const kurz = (s) => (s || "").replace(/^ASV Dachau(\s+|$)/, "ASV$1");
+          // v92 (Nutzer-Wunsch 16.11.): Gegner-Name in der Paarung max.
+          // 18 Zeichen + "..." (reale Gegner-Namen: ~90% <= 18 Zeichen,
+          // nur VSG/SG-Spielgemeinschaften laenger). Nur ANZEIGE -
+          // Tooltip, Logik und Filter nutzen weiter den vollen Namen.
+          const cap = (s) => { s = s || ""; return s.length > 18 ? s.slice(0, 18) + "…" : s; };
+          const liga = ligaName(m.series);
+          const status = live
+            ? '<span class="hc-status live"><span class="livedot"></span>LIVE</span>'
+            : fertig
+              ? '<span class="hc-status done">✅</span>'
+              : '<span class="hc-status plan">📅</span>';
+          const datumZeit = (istHeute ? "heute" : tagDatum) + (zeit === "00:00" ? "" : " · " + zeit);
+          card.innerHTML =
+            '<span class="hc-top">' + status +
+              '<span class="hc-datum">' + datumZeit + '</span>' +
+              ((live || fertig) ? '<span class="hc-go" aria-hidden="true">▶</span>' : "") +
+            '</span>' +
+            '<span class="hc-geit"><b' + (m.t1r && m.t1r.includes("ASV Dachau") ? ' class="asv"' : "") + '>' + escHtml(kurz(m.t1r.includes("ASV Dachau") ? m.t1r : cap(kurz(m.t1r)))) + '</b><span class="hc-vs">–</span><b' + (m.t2r && m.t2r.includes("ASV Dachau") ? ' class="asv"' : "") + '>' + escHtml(kurz(m.t2r.includes("ASV Dachau") ? m.t2r : cap(kurz(m.t2r)))) + '</b>' + (ergFertig ? '<span class="erg">' + ergFertig + '</span>' : "") + '</span>';
+          if (live || fertig) {
+            card.title = m.t1r + " – " + m.t2r + (liga ? " (" + liga + ")" : "") + " · " + (live
+              ? "Dieses Spiel läuft gerade – Live-Ticker öffnen (erneut antippen = Pin entfernen)"
+              : "Beendet – Ticker mit dem Spielverlauf öffnen (erneut antippen = Pin entfernen)");
+            card.onclick = () => {
+              state.tab = "ticker";
+              saveState();
+              // Toggle (Nutzer-Wunsch 31.10./31.10.-Fix): Pin FIRST
+              // aendern, DANACH renderAll – sonst rendert die Karte mit
+              // dem alten Pin-Stand (bleibt weiss bzw. toggelt falsch).
+              if (pinAktiv) {
+                if (fr) { if (t._pinDel) t._pinDel(); }
+                else if (t.el && t.el._pinDel) t.el._pinDel();
+              } else {
+                pinZu(url);
+              }
+              renderAll();
+            };
+          } else {
+            card.title = m.t1r + " – " + m.t2r + (liga ? " (" + liga + ")" : "") + " · Klickbar, sobald das Spiel im Ticker startet";
+          }
+          wrap.appendChild(card);
+        });
+        heuteRow.appendChild(wrap);
+        heuteRow.style.display = "block";
+        // Scroll-Hinweis (v70, Nutzer-Wunsch 12.11.): wenn weitere
+        // Karten rechts liegen, blendet der rechte Rand in den
+        // App-Hintergrund (Variante 2 aus der Vorschau). Der dezent
+        // blaue Scrollbalken selbst ist reines CSS (siehe .heutecards).
+        heuteRow.classList.toggle("scrollmehr", wrap.scrollWidth > wrap.clientWidth + 4);
+        // v76 (Nutzer-Wunsch 15.11.): Ist eine Karte gepinnt (blaue
+        // Auswahl), die gerade NICHT im sichtbaren Bereich liegt,
+        // sanft zu ihr scrollen - die Auswahl kann sonst hinten in
+        // der Zeile stehen und niemand sieht, welches Spiel aktiv
+        // ist. Nur bei nicht sichtbarer Karte: Liegt sie schon im
+        // Bild, passiert nichts (kein Springen beim eigenen Scrollen
+        // und kein Muell aus Sichtbarkeits-Loops). Karte links vom
+        // Sichtfenster (nach vorn gescrollt) wird ebenfalls angefahren.
+        const pinCard = wrap.querySelector(".heutecard.pinned");
+        if (pinCard) {
+          const cardLinks = pinCard.offsetLeft - wrap.offsetLeft;
+          const cardRechts = cardLinks + pinCard.offsetWidth;
+          const sichtLinks = wrap.scrollLeft;
+          const sichtRechts = sichtLinks + wrap.clientWidth;
+          if (cardRechts > sichtRechts + 4 || cardLinks + 4 < sichtLinks) {
+            wrap.scrollTo({ left: Math.max(0, cardLinks - 8), behavior: "smooth" });
+          }
+        }
+        // Falls der Ticker zuvor ausgeblendet war (z. B. Index-Update
+        // hat jetzt Spiele fuer das Team): Ansicht wiederherstellen.
+        showEntry();
+      }
+
+      // ---------------- ASV-Spiele ab heute (Aufklappliste) ----------------
+      // Der Knopf "Alle ASV-Spiele" klappt unter der Tab-Leiste eine
+      // Liste ALLER ASV-Spiele ab HEUTE auf (inkl. heute beendeter,
+      // sonst nur noch zukuenftige - Nutzer-Wunsch 02.11.) - bis ans
+      // Ende des Index-Fensters (ca. +7 Tage). Jede Karte zeigt die
+      // Spielklasse + Kategorie aus der App-Konfiguration und:
+      //  - geplant: weiss mit Uhrzeit, nicht klickbar (keine URL)
+      //  - LIVE (Ticker angelegt, fi!=1): rot, pulsierend - Klick
+      //    springt zum Mannschaftsfilter und pinnt das Spiel an
+      //  - beendet (fi=1): grau mit Satz-Ergebnis (sp1:sp2)
+      const asvHeuteRow = document.getElementById("asvHeute");
+      // Passenden CONFIG-Eintrag zum Spiel suchen (fuer Klasse und
+      // Filterwechsel): Wettbewerb-UUID muss passen; gibt es mehrere
+      // Eintraege in derselben Liga (zwei ASV-Teams), den zur Paarung
+      // passenden nehmen.
+      // Mannschafts-Rang fuer die Sortierung in "Alle ASV-Spiele"
+      // (Nutzer-Wunsch 08.11.): Herren 1..x, Damen 1..x, Jugend M
+      // (aeltere zuerst: U20, U18, ...), Jugend W. Spiel ohne
+      // CONFIG-Zuordnung (990) ans Tagesende.
+      function asvTeamRang(m) {
+        const c = configForMatch(m);
+        if (!c) return 990;
+        const catRang = { h: 0, d: 100, jm: 200, jw: 300 }[c.cat] ?? 990;
+        const z = (c.grp || "").match(/(?:Herren|Damen)\s+(\d+)/);
+        if (z) return catRang + Number(z[1]) * 10;
+        const u = (c.grp || "").match(/U(\d+)/);
+        if (u) {
+          // v79 (Nutzer-Wunsch 15.11.): auch die römische Ziffer des
+          // Teams (II/III/IV) in den Rang - U20 II, U20 III und U20 IV
+          // sind EIGENE Blöcke, sonst mischen sich die Teams innerhalb
+          // der Altersklasse (geplantes U20-IV-Spiel sprang vor
+          // beendete U20-III-Spiele von 10:00).
+          const zr = { II: 10, III: 20, IV: 30, V: 40, VI: 50 }[
+            ((c.team || "").match(/ASV Dachau\s+([IVX]+)$/) || [])[1] || ""] ?? 0;
+          return catRang + (30 - Number(u[1])) * 10 + zr; // U20=100 .. U12=180 + Ziffer
+        }
+        return catRang + 950;
+      }
+      function configForMatch(m) {
+        const treffer = CONFIG.filter((e) => e.wettbewerb === m.series);
+        if (!treffer.length) return null;
+        const asvName = (m.t1r && m.t1r.includes("ASV Dachau")) ? m.t1r : m.t2r;
+        const tid = (m.t1r && m.t1r.includes("ASV Dachau")) ? m.t1i : m.t2i;
+        // Reihenfolge: Team-UUID (sicherst) > exakter Name > Name enthaelt
+        // > erster Treffer. Wichtig fuer die Jugend: Viele Teams heissen
+        // identisch ("ASV Dachau II" = U13 II UND U16 w II), Includes
+        // allein greift da das falsche Team (31.10.).
+        return treffer.find((e) => tid && e.teamId === tid)
+          || treffer.find((e) => asvName === e.team)
+          || treffer.find((e) => asvName && asvName.includes(e.team))
+          || treffer[0];
+      }
+      // v82 (16.11.): Aufklapp-Zustand "Vergangene Spiele" - Modul-
+      // Variable, ueberlebt die 3-Min-Refreshes, Reset beim App-Start.
+      // v85 (Nutzer-Wunsch 16.11.): standardmaessig AUFGEKLAPPT,
+      // zuklappen per Balken weiterhin moeglich.
+      let vgOffen = true;
+      function renderAsvHeuteRow() {
+        asvHeuteRow.innerHTML = "";
+        asvHeuteRow.style.display = "none";
+        if (!state.asvHeute) return;
+        const wrap = document.createElement("div");
+        wrap.className = "asvheute";
+        if (!tickerIndex || !tickerIndex.length) {
+          const warten = document.createElement("div");
+          warten.className = "asvcard inaktiv";
+          warten.textContent = "⏳ Spiele werden geladen …";
+          wrap.appendChild(warten);
+        } else {
+          const heute = berlinTag(Date.now());
+          const zeitFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+          const tagDatumFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+          // Sortierung (Nutzer-Wunsch 14.11.): LIVE vorne (global),
+          // dann die heutigen Spiele (kommende aufsteigend, danach die
+          // beendeten), erst danach die kommenden Tage chronologisch
+          // (innerhalb eines Tages Mannschafts-Reihenfolge, v62).
+          const rang = (m) => (m.an && !m.fi) ? 0 : (!m.fi ? 1 : 2);
+          // v82 (Nutzer-Wunsch 16.11.): beendete Spiele der letzten
+          // 2 Tage (gestern/vorgestern) bleiben zusaetzlich drin -
+          // sie erscheinen ganz oben im aufklappbaren Block
+          // "Vergangene Spiele". Samstag-Spiele also So+Mo sichtbar,
+          // ab Di automatisch raus.
+          const gesternTag = berlinTag(Date.now() - 24 * 3600000);
+          const vorgesternTag = berlinTag(Date.now() - 48 * 3600000);
+          // Filter (Nutzer-Wunsch 02.11.): ab HEUTE inklusive - heute
+          // Beendete bleiben, aeltere Beendete nur noch im 2-Tage-
+          // Fenster (v82). berlinTag = "tt.mm.jjjj", lexikographisch.
+          const spiele = tickerIndex
+            .filter((m) => {
+              const tag = m.tag;
+              if (!(((tag >= heute && (!m.fi || tag === heute)) ||
+                (m.fi && (tag === gesternTag || tag === vorgesternTag))) &&
+                ((m.t1r && m.t1r.includes("ASV Dachau")) || (m.t2r && m.t2r.includes("ASV Dachau"))))) return false;
+              // v66: "Alle maennlich"/"Alle weiblich" – Filter auf den
+              // Bereich (Herren+jm bzw. Damen+jw) per CONFIG-Zuordnung.
+              if (state.asvKat) {
+                const t = configForMatch(m);
+                if (!t) return false;
+                if (state.asvKat === "m") return t.cat === "h" || t.cat === "jm";
+                return t.cat === "d" || t.cat === "jw";
+              }
+              return true;
+            })
+            .sort((a, b) => {
+              const la = rang(a) === 0, lb = rang(b) === 0;
+              if (la !== lb) return la ? -1 : 1; // LIVE (v72) ganz vorne
+              if (la && lb) return a.date - b.date; // mehrere LIVE: fruehestes zuerst
+              const ta = a.tag, tb = b.tag;
+              const ha = ta === heute, hb = tb === heute;
+              if (ha && hb) {
+                // innerhalb heute (v78, Nutzer-Wunsch 15.11.): nach
+                // MANNSCHAFT gruppieren wie die kommenden Tage
+                // (asvTeamRang, v62) - v72 war rein chronologisch,
+                // da sprangen die Teams durcheinander. Innerhalb der
+                // Mannschaft kommende vor beendeten, dann Uhrzeit.
+                return asvTeamRang(a) - asvTeamRang(b) || (!!a.fi - !!b.fi) || (a.date - b.date);
+              }
+              if (ha !== hb) return ha ? -1 : 1;
+              if (ta !== tb) return ta < tb ? -1 : 1;
+              // Innerhalb eines Tages (Nutzer-Wunsch 08.11.): Mannschafts-
+              // Reihenfolge (Herren 1..x, Damen 1..x, Jugend M/W), dann Uhrzeit.
+              return asvTeamRang(a) - asvTeamRang(b) || a.date - b.date;
+            });
+          // v82 (Nutzer-Wunsch 16.11.): beendete Spiele der letzten
+          // 2 Tage trennen - sie kommen GANZ OBEN in einen eigenen
+          // aufklappbaren Block "🕘 Vergangene Spiele" (Standard:
+          // zugeklappt, damit LIVE-/Heute-Spiele im Blick bleiben).
+          // Neuester Tag zuerst, innerhalb des Tages wie die
+          // kommenden Tage (Mannschaft, dann Uhrzeit).
+          const vgSet = new Set(spiele.filter((m) => m.fi && m.tag < heute));
+          const vergangene = spiele.filter((m) => vgSet.has(m))
+            .sort((a, b) => {
+              const ta = a.tag, tb = b.tag;
+              if (ta !== tb) return ta > tb ? -1 : 1;
+              return asvTeamRang(a) - asvTeamRang(b) || a.date - b.date;
+            });
+          const liste = vergangene.concat(spiele.filter((m) => !vgSet.has(m)));
+          // Tages-Überschriften (Nutzer-Wunsch 02.11.): "Heute" / "Morgen"
+          // / "So, 08.11." vor dem ersten Spiel jedes Tags.
+          const morgenTag = berlinTag(Date.now() + 24 * 3600000);
+          const tagTitel = (m) => {
+            const tag = m.tag;
+            if (tag === heute) return "Heute";
+            if (tag === morgenTag) return "Morgen";
+            return tagDatumFmt.format(new Date(m.date)).replace(".,", ",");
+          };
+          let lastTag = "";
+          if (!liste.length) {
+            const leer = document.createElement("div");
+            leer.className = "asvcard inaktiv";
+            leer.textContent = "😄 Keine ASV-Spiele im Zeitraum";
+            wrap.appendChild(leer);
+          } else {
+            const hinweis = document.createElement("div");
+            hinweis.className = "suchhint";
+            hinweis.style.margin = "0 0 .3rem";
+            hinweis.textContent = "ℹ️ Live- und beendete Spiele öffnen den Ticker des Spiels – geplante führen zur Mannschaftsansicht.";
+            wrap.appendChild(hinweis);
+          }
+          // v82: Aufklapp-Zeile "Vergangene Spiele" ganz oben (nur wenn
+          // es welche gibt), darunter der (zugeklappte) Block mit den
+          // beendeten Karten. vgOffen ueberlebt die 3-Min-Refreshes
+          // (Modul-Variable), wird aber beim App-Start zurueckgesetzt.
+          let vgWrap = null;
+          if (vergangene.length) {
+            const vgBtn = document.createElement("button");
+            vgBtn.type = "button";
+            vgBtn.className = "vgtoggle" + (vgOffen ? " offen" : "");
+            vgBtn.innerHTML = '<span class="vgtitel">🕘 Vergangene Spiele</span><span class="vgzahl">' + vergangene.length + '</span><span class="vgpfeil">›</span>';
+            vgBtn.onclick = () => { vgOffen = !vgOffen; renderAsvHeuteRow(); };
+            wrap.appendChild(vgBtn);
+            vgWrap = document.createElement("div");
+            vgWrap.className = "asvheute vgwrap";
+            if (!vgOffen) vgWrap.style.display = "none";
+            wrap.appendChild(vgWrap);
+          }
+          liste.forEach((m) => {
+            // Tages-Überschrift, wenn ein neuer Tag beginnt
+            const mTag = m.tag;
+            if (mTag !== lastTag) {
+              lastTag = mTag;
+              const kopf = document.createElement("div");
+              kopf.className = "taglabel";
+              kopf.textContent = tagTitel(m);
+              (vgSet.has(m) ? vgWrap : wrap).appendChild(kopf);
+            }
+            const t = configForMatch(m);
+            // v78 (Nutzer-Wunsch 15.11.): Jugend-Label um die römische
+            // Ziffer des Teams ergänzen ("U16 II" statt "U16") - es gibt
+            // je Altersklasse mehrere Teams, sonst nicht auf den ersten
+            // Blick erkennbar, welches gemeint ist. Herren/Damen-Grps
+            // (z. B. "Herren 6") sind bereits eindeutig.
+            let klasse = t ? t.grp : "ASV";
+            if (t && /^U\d+/.test(klasse)) {
+              const z = (t.team || "").match(/ASV Dachau\s+([IVX]+)$/);
+              if (z) klasse = klasse + " " + z[1];
+            }
+            const liga = ligaName(m.series);
+            const live = !!(m.an && !m.fi);
+            const fertig = !!m.fi;
+            const zeit = zeitFmt.format(new Date(m.date));
+            const istHeute = m.tag === heute;
+            // Datum-Anzeige (02.11.): heute nur Uhrzeit, kuenftige
+            // Tage mit Wochentag + Datum (Liste reicht jetzt +7 Tage).
+            const datumText = istHeute
+              ? (zeit === "00:00" ? "–" : zeit)
+              : tagDatumFmt.format(new Date(m.date)).replace(".,", ",") + (zeit === "00:00" ? "" : " · " + zeit);
+            const card = document.createElement("button");
+            card.className = "asvcard" + (live ? " live" : "") + (fertig ? " done" : "") + (!live && !fertig && !t ? " inaktiv" : "");
+            const zeitHtml = live
+              ? '<span class="livedot"></span><span class="hc-zeit">LIVE</span>'
+              : '<span class="hc-zeit">📅 ' + datumText + '</span>';
+            const ergHtml = fertig
+              ? ((m.sp1 !== undefined && m.sp2 !== undefined) ? '<span class="erg">' + m.sp1 + ":" + m.sp2 + '</span>' : "") + '<span class="hc-zeit">✅</span>'
+              : "";
+            const paarung =
+              '<span class="paarung"><b' + (m.t1r && m.t1r.includes("ASV Dachau") ? ' class="asv"' : "") + '>' + escHtml(m.t1r) + '</b> – <b' + (m.t2r && m.t2r.includes("ASV Dachau") ? ' class="asv"' : "") + '>' + escHtml(m.t2r) + '</b></span>';
+            card.innerHTML =
+              '<div class="ac-top"><span class="klasse">' + escHtml(klasse) + '</span>' + zeitHtml
+              + (liga ? '<span class="hcliga">' + escHtml(liga) + '</span>' : '') + '</div>'
+              + '<div class="ac-bottom">' + paarung + (ergHtml ? '<span class="ac-ergebnis">' + ergHtml + '</span>' : '') + '</div>';
+            if (t) {
+              card.title = m.t1r + " – " + m.t2r + (liga ? " (" + liga + ")" : "") + " · " + (live
+                ? "Zum Live-Ticker: Mannschaftsfilter wechseln + Spiel anpinnen"
+                : fertig
+                  ? "Beendet – Ticker mit dem Spielverlauf öffnen"
+                  : "Zur Mannschaft: Spielplan & Ticker ihrer Liga öffnen");
+              card.onclick = () => {
+                state.noFilter = false;
+                state.asvHeute = false; state.asvKat = null;
+                state.wettb = null;
+                state.fremd = null;
+                state.cat = t.cat; state.grp = t.grp; state.entry = t.idx;
+                rememberEntry(t.cat, t.grp, t.idx);
+                state.tab = "ticker";
+                saveState();
+                // Geplantes Spiel (Nutzer-Wunsch 31.10.): KEIN Pin,
+                // nur auf die Mannschaft filtern -> Liga-Ansicht.
+                // v94 (Nutzer-Meldung 17.11.): dabei den BESTEHENDEN Pin
+                // des Teams LOESCHEN (setPin direkt, wirkt auch wenn das
+                // Mannschafts-Element noch nicht gerendert ist) - Pins
+                // verfallen nie, sonst zeigte die Mannschaftsansicht
+                // nach dem Klick ein altes (z. B. beendetes) Spiel
+                // als selektiert.
+                if (!live && !fertig) {
+                  setPin(t.idx, "");
+                  menuOpen = false;
+                  renderAll();
+                  return;
+                }
+                // v84 (Nutzer-Wunsch 16.11.): Klick in der Liste PINNT
+                // IMMER - kein Toggle mehr. Grund: Pins verfallen nie,
+                // am Spieltag gepinnte (oder per v72-Live-Vorauswahl
+                // automatisch gepinnte) Spiele wurden beim spaeteren
+                // Klick aus der Liste sonst ENTPINNT und wirkten
+                // "nicht aktiviert". Entfernen geht weiterhin ueber die
+                // angepinnte Karte in der Mannschaftsansicht.
+                const u = tickerDetailUrl(m);
+                if (t.el && t.el._pinTo) t.el._pinTo(u);
+                renderAll();
+              };
+            } else {
+              card.title = m.t1r + " – " + m.t2r + " · Klickbar, sobald die Mannschaft zugeordnet ist";
+            }
+            (vgSet.has(m) ? vgWrap : wrap).appendChild(card);
+          });
+        }
+        asvHeuteRow.appendChild(wrap);
+        asvHeuteRow.style.display = "block";
+      }
+
+      // ---------------- Turnier-Ansicht im Wettbewerb-Modus (07.11.) ----------------
+      // Wettbewerbe mit Backend-Platzhaltern ("Tabelle A Platz 2",
+      // "Gewinner Spiel 14", "Verlierer Spiel 13", ...) werden als
+      // TURNIERBAUM dargestellt (Bayernpokal & Co.): automatisch
+      // erkannte Gruppen mit Mini-Tabellen + Finalrunde. Klick auf ein
+      // live/beendetes Spiel oeffnet dessen Ticker-iframe direkt mit
+      // "Zurueck zur Turnieransicht"-Knopf (Nutzer-Wunsch 07.11.).
+      // Normale Ligen (ohne Platzhalter) behalten die Liste (unten,
+      // renderWettbewerbListe).
+      const TB_PH = /^(Tabelle [A-Za-z] Platz \d+|Gewinner Spiel \d+|Verlierer Spiel \d+)$/;
+      function tbIstPh(s) { return TB_PH.test(s || ""); }
+      function tbSieger(m) {
+        if (!m.fi || m.sp1 === undefined || m.sp2 === undefined || m.sp1 === m.sp2) return null;
+        return m.sp1 > m.sp2 ? m.t1r : m.t2r;
+      }
+      function tbVerlierer(m) {
+        if (!m.fi || m.sp1 === undefined || m.sp2 === undefined || m.sp1 === m.sp2) return null;
+        return m.sp1 > m.sp2 ? m.t2r : m.t1r;
+      }
+      // ---------------- Turnier-Struktur festsetzen (07.11., v58) ----------------
+      // Nutzer-Wunsch: Sobald ein Wettbewerb als Turnier erkannt ist,
+      // wird die Gruppeneinteilung in localStorage FESTGESETZT. Der BVV
+      // loest die Platzhalter naemlich nach und nach durch echte Team-
+      // namen auf - ohne Fixup findet die App die Struktur danach nicht
+      // wieder (eine grosse 8er-Tabelle statt 2x4er-Gruppen).
+      const TB_STRUCT_KEY = "asvTurnierStruktur-v1";
+      let tbStruktur = {};
+      try { tbStruktur = JSON.parse(localStorage.getItem(TB_STRUCT_KEY) || "{}") || {}; } catch (e) { tbStruktur = {}; }
+      function tbSpeichereStruktur() {
+        try { localStorage.setItem(TB_STRUCT_KEY, JSON.stringify(tbStruktur)); } catch (e) { }
+      }
+      // Groesstes chronologisches Praefix der Nicht-Platzhalter-Spiele,
+      // das vollstaendige Round-Robin-Gruppen ergibt (jede Paarung max.
+      // 1x, jedes Team spielt Gruppengroesse-1 Spiele). Bereits aufgel-
+      // oeste KO-Spiele (z. B. Spiel 13/14 des Bayernpokals) zaehlen so
+      // nicht mehr als Gruppenspiele. Rueckgabe [{teams,spiele-IDs}]|null.
+      function tbErkenneStruktur(alle) {
+        const nonPH = alle.filter((m) => !tbIstPh(m.t1r) && !tbIstPh(m.t2r));
+        for (let k = nonPH.length; k >= 1; k--) {
+          const cand = nonPH.slice(0, k);
+          const pairs = new Set();
+          let unique = true;
+          for (const m of cand) {
+            const key = [m.t1r, m.t2r].sort().join(" | ");
+            if (pairs.has(key)) { unique = false; break; }
+            pairs.add(key);
+          }
+          if (!unique) continue;
+          const parent = {};
+          const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+          const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+          cand.forEach((m) => {
+            if (parent[m.t1r] === undefined) parent[m.t1r] = m.t1r;
+            if (parent[m.t2r] === undefined) parent[m.t2r] = m.t2r;
+            union(m.t1r, m.t2r);
+          });
+          const comps = new Map();
+          cand.forEach((m) => {
+            const root = find(m.t1r);
+            if (!comps.has(root)) comps.set(root, { teams: new Set(), spiele: [] });
+            const c = comps.get(root);
+            c.teams.add(m.t1r); c.teams.add(m.t2r); c.spiele.push(m);
+          });
+          const ok = [...comps.values()].every((c) => c.teams.size >= 3
+            && [...c.teams].every((t) => c.spiele.filter((m) => m.t1r === t || m.t2r === t).length === c.teams.size - 1));
+          if (ok) {
+            const liste = [...comps.values()].sort((a, b) => a.spiele[0].date - b.spiele[0].date);
+            return liste.map((c) => ({ teams: [...c.teams], spiele: c.spiele.map((m) => m.id) }));
+          }
+        }
+        return null;
+      }
+      // Struktur fuer eine Serie: gespeicherte nehmen, sonst frisch
+      // erkennen und festsetzen ("festgesetzt" = Nutzer-Wunsch 07.11.).
+      function tbStrukturFuer(series, alle) {
+        const saved = tbStruktur[series];
+        if (saved && saved.gruppen && saved.gruppen.length) return saved;
+        const erkannt = tbErkenneStruktur(alle);
+        if (!erkannt) return null;
+        const s = { gruppen: erkannt };
+        tbStruktur[series] = s;
+        tbSpeichereStruktur();
+        return s;
+      }
+      function tbTurnierAktiv(series) {
+        if (tbStruktur[series] && tbStruktur[series].gruppen && tbStruktur[series].gruppen.length) return true;
+        return tickerIndex.some((m) => m.series === series && (tbIstPh(m.t1r) || tbIstPh(m.t2r)));
+      }
+      function renderWettbewerbRow() {
+        if (!state.wettb) return;
+        // Bereits angezeigtes Spiel-Detail NICHT neu bauen (sonst laedt
+        // der Ticker-iframe bei jedem Index-Refresh alle 3 Min neu).
+        if (state.wettb.detail && asvHeuteRow.firstChild
+          && asvHeuteRow.firstChild.dataset
+          && asvHeuteRow.firstChild.dataset.detail === state.wettb.detail) return;
+        // Spiel-Detailansicht: iframe + Zurueck-Knopf statt Turnierbaum
+        if (state.wettb.detail) {
+          const m = tickerIndex && tickerIndex.find((x) => x.id === state.wettb.detail);
+          if (!m) state.wettb.detail = null; // Spiel nicht mehr im Fenster -> Baum zeigen
+          else {
+            asvHeuteRow.innerHTML = "";
+            asvHeuteRow.style.display = "block";
+            const wrap = document.createElement("div");
+            wrap.className = "asvheute";
+            wrap.dataset.detail = m.id;
+            const back = document.createElement("button");
+            back.className = "tb-back";
+            back.textContent = "← Zurück zur Turnieransicht";
+            back.onclick = () => {
+              // v56: Android-Zurück-Logik mitbenutzen – gleicher Stack,
+              // kein Doppelschritt. Fallback (ohne History-Eintrag): direkt.
+              if (navStack.length && history.state && history.state.asvNav) history.back();
+              else { state.wettb.detail = null; saveState(); renderAll(); }
+            };
+            wrap.appendChild(back);
+            const zeitFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+            const tagFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+            const zeit = zeitFmt.format(new Date(m.date));
+            const tag = m.tag, heute = berlinTag(Date.now());
+            const datumText = tag === heute
+              ? (zeit === "00:00" ? "heute" : "heute · " + zeit)
+              : tagFmt.format(new Date(m.date)).replace(".,", ",") + (zeit === "00:00" ? "" : " · " + zeit);
+            const kopf = document.createElement("div");
+            kopf.className = "taglabel";
+            kopf.innerHTML = "📡 " + escHtml(m.t1r) + " – " + escHtml(m.t2r)
+              + (m.an && !m.fi ? ' <span style="color:#b91c1c">· LIVE</span>' : (m.fi ? " · ✅" : ""))
+              + ' <span style="font-weight:400">' + escHtml(datumText) + "</span>";
+            wrap.appendChild(kopf);
+            const fr = document.createElement("iframe");
+            fr.className = "ticker-frame";
+            fr.title = "Live-Ticker";
+            fr.allow = "fullscreen";
+            fr.src = tickerDetailUrl(m);
+            wrap.appendChild(fr);
+            asvHeuteRow.appendChild(wrap);
+            return;
+          }
+        }
+        // Turnier (Platzhalter im Spielplan ODER festgesetzte Struktur,
+        // v58) -> Turnierbaum, sonst Liste
+        if (tickerIndex && tbTurnierAktiv(state.wettb.series)) {
+          renderTurnier();
+          return;
+        }
+        renderWettbewerbListe();
+      }
+      function renderTurnier() {
+        asvHeuteRow.innerHTML = "";
+        asvHeuteRow.style.display = "block";
+        const wrap = document.createElement("div");
+        wrap.className = "asvheute";
+        const wname = ligaName(state.wettb.series) || state.wettb.name || "Wettbewerb";
+        const zeitFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+        const tagFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+        const heute = berlinTag(Date.now());
+        const morgenTag = berlinTag(Date.now() + 24 * 3600000);
+        const datumText = (m) => {
+          const zeit = zeitFmt.format(new Date(m.date));
+          const tag = m.tag;
+          if (tag === heute) return zeit === "00:00" ? "heute" : "heute · " + zeit;
+          const d = tagFmt.format(new Date(m.date)).replace(".,", ",");
+          return d + (zeit === "00:00" ? "" : " · " + zeit);
+        };
+        const tagTitel = (m) => {
+          const tag = m.tag;
+          if (tag === heute) return "Heute";
+          if (tag === morgenTag) return "Morgen";
+          return tagFmt.format(new Date(m.date)).replace(".,", ",");
+        };
+        // Chronologische Reihenfolge = Backend-Spielnummer ("Spiel N").
+        // 07.11. am echten Index verifiziert: SAEMLICHE "Gewinner/Verlierer
+        // Spiel N"-Referenzen passen exakt auf diese Nummerierung. Gilt,
+        // solange das Turnier komplett im ±7-Tage-Fenster liegt (Wochenend-
+        // Turniere wie der Bayernpokal) - laengere Turniere sind unvollstaendig.
+        const alle = tickerIndex
+          .filter((m) => m.series === state.wettb.series)
+          .slice().sort((a, b) => a.date - b.date);
+        alle.forEach((m, i) => { m._tbNr = i + 1; });
+        const nr = (n) => alle[n - 1];
+        // Platzhalter aufloesen: "Gewinner/Verlierer Spiel N" -> Team,
+        // sobald das referenzierte Spiel beendet ist (sonst grau offen).
+        // "Tabelle X Platz N" ist NICHT aufloesbar (welche Gruppe A/B
+        // ist, weiss der Index nicht) - bleibt Platzhalter.
+        const tbTeamHtml = (name) => {
+          const g = (name || "").match(/^(Gewinner|Verlierer) Spiel (\d+)$/);
+          if (g) {
+            const ref = nr(+g[2]);
+            const nm = g[1] === "Gewinner" ? (ref && tbSieger(ref)) : (ref && tbVerlierer(ref));
+            if (nm) return "<b>" + escHtml(nm) + "</b>";
+            return '<span class="tb-ph">' + escHtml(name) + "</span>";
+          }
+          return "<b" + (name && name.includes("ASV Dachau") ? ' class="asv"' : "") + ">" + escHtml(name) + "</b>";
+        };
+        // Eine Turnier-Zeile: live/beendet = klickbar (Detail-iframe)
+        const zeile = (m) => {
+          const live = !!(m.an && !m.fi);
+          const klick = live || !!m.fi;
+          const b = document.createElement("button");
+          b.className = "tb-spiel" + (klick ? " klick" : "");
+          b.innerHTML = '<span class="tb-nr">' + m._tbNr + '</span>'
+            + '<span class="tb-uhr">' + escHtml(datumText(m)) + "</span>"
+            + "<span class=\"tb-paarung\">" + tbTeamHtml(m.t1r) + " – " + tbTeamHtml(m.t2r) + "</span>"
+            + (live
+              ? '<span class="tb-res tb-live">🔴 LIVE</span>'
+              : (m.fi ? '<span class="tb-res">' + (m.sp1 !== undefined ? m.sp1 + ":" + m.sp2 : "–") + "</span>" : ""))
+            + (klick ? '<span class="tb-go" aria-hidden="true">▶</span>' : "");
+          b.title = m.t1r + " – " + m.t2r;
+          if (klick) b.onclick = () => { state.wettb.detail = m.id; saveState(); renderAll(); };
+          else b.title += " · Geplant – der Ticker ist ab Spielbeginn aufrufbar";
+          return b;
+        };
+        // Kopf + Hinweis
+        const kopf = document.createElement("div");
+        kopf.className = "taglabel";
+        kopf.textContent = "🏆 " + wname;
+        wrap.appendChild(kopf);
+        const hinweis = document.createElement("div");
+        hinweis.className = "suchhint";
+        hinweis.style.margin = "0 0 .3rem";
+        hinweis.textContent = "ℹ️ Live- und beendete Spiele öffnen den Ticker des Spiels – Platzhalter lösen sich auf, sobald das Spiel davor beendet ist.";
+        wrap.appendChild(hinweis);
+        // v58: Turnier-Struktur (Gruppen + Gruppenspiel-IDs) aus dem
+        // Cache (festgesetzt) oder frisch erkennen (Round-Robin-Praefix).
+        // Damit bleibt die 2x4er-Einteilung stabil, auch wenn der BVV
+        // nachtraeglich ALLE Platzhalter durch echte Teamnamen ersetzt.
+        const struktur = tbStrukturFuer(state.wettb.series, alle);
+        const gruppen = [], ko = [];
+        if (struktur) {
+          const gruppenIds = new Set(struktur.gruppen.flatMap((g) => g.spiele));
+          alle.forEach((m) => { (gruppenIds.has(m.id) ? gruppen : ko).push(m); });
+        } else {
+          // Fallback (Struktur nicht erkennbar): v57-Logik - Nicht-
+          // Platzhalter-Spiele, auf die sich ein Bracket-Platzhalter
+          // bezieht (z. B. "Gewinner Spiel 13"), sind KEINE Gruppenspiele.
+          const refNr = new Set();
+          alle.forEach((m) => {
+            [m.t1r, m.t2r].forEach((s) => {
+              const g = (s || "").match(/^(Gewinner|Verlierer) Spiel (\d+)$/);
+              if (g) refNr.add(+g[2]);
+            });
+          });
+          alle.forEach((m) => {
+            if (tbIstPh(m.t1r) || tbIstPh(m.t2r) || refNr.has(m._tbNr)) ko.push(m);
+            else gruppen.push(m);
+          });
+        }
+        if (gruppen.length) {
+          const parent = {};
+          const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+          const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+          gruppen.forEach((m) => {
+            if (parent[m.t1r] === undefined) parent[m.t1r] = m.t1r;
+            if (parent[m.t2r] === undefined) parent[m.t2r] = m.t2r;
+            union(m.t1r, m.t2r);
+          });
+          const comps = new Map();
+          gruppen.forEach((m) => {
+            const root = find(m.t1r);
+            if (!comps.has(root)) comps.set(root, { teams: new Set(), spiele: [] });
+            const c = comps.get(root);
+            c.teams.add(m.t1r); c.teams.add(m.t2r); c.spiele.push(m);
+          });
+          [...comps.values()].sort((a, b) => a.spiele[0].date - b.spiele[0].date)
+            .forEach((c, gi) => {
+              const gl = document.createElement("div");
+              gl.className = "taglabel";
+              gl.textContent = "Vorrunde · Gruppe " + (gi + 1);
+              wrap.appendChild(gl);
+              // Mini-Tabelle: Siege/Niederlagen/Saetze - nur beendete
+              // Spiele zaehlen (LIVE-Zwachstaende NICHT, 07.11.-Fix).
+              const zeilen = [...c.teams].map((t) => {
+                let s = 0, n = 0, sp = 0, sk = 0;
+                c.spiele.forEach((m) => {
+                  if (!m.fi || m.sp1 === undefined) return;
+                  if (m.t1r !== t && m.t2r !== t) return; // Team spielt nicht mit -> nicht zaehlen!
+                  const heim = m.t1r === t;
+                  const eig = heim ? m.sp1 : m.sp2, and = heim ? m.sp2 : m.sp1;
+                  sp += eig; sk += and;
+                  if (eig > and) s++; else n++;
+                });
+                return { t, s, n, qp: sp + ":" + sk };
+              }).sort((a, b) => b.s - a.s || a.qp.localeCompare(b.qp));
+              const tab = document.createElement("table");
+              tab.className = "tb-tab";
+              tab.innerHTML = "<tr><th>Team</th><th class=\"num\">S</th><th class=\"num\">N</th><th class=\"num\">Sätze</th></tr>"
+                + zeilen.map((r) => "<tr><td>" + escHtml(r.t) + "</td><td class=\"num\">" + r.s
+                  + "</td><td class=\"num\">" + r.n + "</td><td class=\"num\">" + r.qp + "</td></tr>").join("");
+              wrap.appendChild(tab);
+              c.spiele.forEach((m) => wrap.appendChild(zeile(m)));
+            });
+        }
+        // Finalrunde: chronologisch mit Tages-Labels
+        if (ko.length) {
+          let lastTag = "";
+          ko.forEach((m) => {
+            const mTag = m.tag;
+            if (mTag !== lastTag) {
+              lastTag = mTag;
+              const gl = document.createElement("div");
+              gl.className = "taglabel";
+              gl.textContent = "Finalrunde · " + tagTitel(m);
+              wrap.appendChild(gl);
+            }
+            wrap.appendChild(zeile(m));
+          });
+        }
+        asvHeuteRow.appendChild(wrap);
+      }
+
+      // ---------------- Wettbewerb-Ansicht (06.11., Nutzer-Wunsch) ----------------
+      // Antippen einer Wettbewerbs-Karte in der Suche oeffnet DIESE
+      // Uebersicht: ALLE Spiele des Wettbewerbs ab heute (inkl. heute
+      // beendeter) in der Hauptansicht - exakt wie die "Alle ASV-Spiele"-
+      // Liste (Tages-Labels, LIVE vorne, gleiche Karten-Logik):
+      //  - ASV-Spiel: Klick = Mannschaftsfilter + Pin (live/beendet)
+      //    bzw. nur Mannschaftsansicht (geplant)
+      //  - Fremdes Spiel: Klick waehlt die (Heim-)Mannschaft wie ein
+      //    Such-Treffer und pinnt das Spiel an (live/beendet)
+      function wettbWaehlen(w) {
+        // Auch in "Zuletzt gesucht" merken (Nutzer-Wunsch 06.11.):
+        // Wettbewerbe tauchen dort mit 🏆 auf, TeamId leer.
+        merkFremd({ name: w.name, klasse: "", series: w.series, teamId: "", liga: w.name, wettb: true });
+        state.noFilter = false;
+        state.asvHeute = false; state.asvKat = null;
+        state.search = false;
+        state.fremd = null;
+        state.wettb = { series: w.series, name: w.name };
+        state.cat = null; state.grp = null; state.entry = null;
+        state.tab = "ticker";
+        menuOpen = false;
+        saveState();
+        renderAll();
+      }
+      function renderWettbewerbListe() {
+        if (!state.wettb) return;
+        asvHeuteRow.innerHTML = "";
+        asvHeuteRow.style.display = "block";
+        const wrap = document.createElement("div");
+        wrap.className = "asvheute";
+        const wname = ligaName(state.wettb.series) || state.wettb.name || "Wettbewerb";
+        const kopf = document.createElement("div");
+        kopf.className = "taglabel";
+        kopf.textContent = "🏆 " + wname;
+        wrap.appendChild(kopf);
+        if (!tickerIndex || !tickerIndex.length) {
+          const warten = document.createElement("div");
+          warten.className = "asvcard inaktiv";
+          warten.textContent = "⏳ Spiele werden geladen …";
+
+          wrap.appendChild(warten);
+        } else {
+          const heute = berlinTag(Date.now());
+          const zeitFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+          const tagDatumFmt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" });
+          const morgenTag = berlinTag(Date.now() + 24 * 3600000);
+          const rang = (m) => (m.an && !m.fi) ? 0 : (!m.fi ? 1 : 2);
+          // v63: KEIN "ab heute"-Filter mehr – die Wettbewerbs-Liste zeigt
+          // ALLE Spiele des Wettbewerbs, die im Index-Fenster stehen (±7 Tage,
+          // inkl. vergangene). Chronologisch: aeltester Tag zuerst.
+          const spiele = tickerIndex
+            .filter((m) => m.series === state.wettb.series)
+            .sort((a, b) => {
+              const ta = a.tag, tb = b.tag;
+              if (ta !== tb) return ta < tb ? -1 : 1;
+              return rang(a) - rang(b) || a.date - b.date;
+            });
+          if (!spiele.length) {
+            const leer = document.createElement("div");
+            leer.className = "asvcard inaktiv";
+            leer.textContent = "😄 Keine Spiele dieses Wettbewerbs im Zeitraum";
+            wrap.appendChild(leer);
+          } else {
+            const hinweis = document.createElement("div");
+            hinweis.className = "suchhint";
+            hinweis.style.margin = "0 0 .3rem";
+            hinweis.textContent = "ℹ️ Live- und beendete Spiele öffnen den Ticker des Spiels – geplante führen zur Mannschaftsansicht.";
+            wrap.appendChild(hinweis);
+          }
+          let lastTag = "";
+          const tagTitel = (m) => {
+            const tag = m.tag;
+            if (tag === heute) return "Heute";
+            if (tag === morgenTag) return "Morgen";
+            return tagDatumFmt.format(new Date(m.date)).replace(".,", ",");
+          };
+          spiele.forEach((m) => {
+            const mTag = m.tag;
+            if (mTag !== lastTag) {
+              lastTag = mTag;
+              const kopf2 = document.createElement("div");
+              kopf2.className = "taglabel";
+              kopf2.textContent = tagTitel(m);
+              wrap.appendChild(kopf2);
+            }
+            const t = configForMatch(m);
+            const live = !!(m.an && !m.fi);
+            const fertig = !!m.fi;
+            const zeit = zeitFmt.format(new Date(m.date));
+            const istHeute = mTag === heute;
+            const datumText = istHeute
+              ? (zeit === "00:00" ? "–" : zeit)
+              : tagDatumFmt.format(new Date(m.date)).replace(".,", ",") + (zeit === "00:00" ? "" : " · " + zeit);
+            const card = document.createElement("button");
             card.className = "asvcard" + (live ? " live" : "") + (fertig ? " done" : "") + (!live && !fertig && !t ? " inaktiv" : "");
             const zeitHtml = live
               ? '<span class="livedot"></span><span class="hc-zeit">LIVE</span>'
