@@ -182,9 +182,12 @@
          z-index 150: UEBER dem Inhalt (iframes, Heute-Zeile, floatbar
          ist bei offenem Menue eh ausgeblendet, v89), UNTER der sticky
          Topbar (z 200) samt Menue-Karte – das ✕ bleibt klickbar. */
+      /* v101 (Nutzer-Wunsch 29.11.): nicht grau-abdunkelnd, sondern
+         WEISS und fast deckend – der Inhalt darunter schimmert nur
+         noch raus (App-Hintergrundton #f4f6f8, 93% Deckkraft). */
       .menubackdrop {
         position: fixed; inset: 0;
-        background: rgba(55, 65, 81, .55);
+        background: rgba(244, 246, 248, .93);
         z-index: 150; display: none;
       }
       .menubackdrop.open { display: block; }
