@@ -1027,17 +1027,10 @@
         floatBar.style.display = menuOpen ? "none" : "flex";
         floatReload.style.display = tickerActive ? "flex" : "none";
       }
-      // Schwebender Knopf wirkt auf die gerade aktive Ansicht
-      floatReload.onclick = () => {
-        // Turnier-Spiel-Detail: iframe direkt neu laden
-        if (state.wettb && state.wettb.detail) {
-          const fr = asvHeuteRow.querySelector(".ticker-frame");
-          if (fr) { const u = fr.src; fr.src = "about:blank"; setTimeout(() => { fr.src = u; }, 30); }
-          return;
-        }
-        const act = document.querySelector(".entry.active");
-        if (act && act._reload) act._reload();
-      };
+      // Schwebender Knopf lädt die GANZE App neu (iframe + App, Nutzer-Wunsch
+      // 30.11.): App-Shell kommt aus dem SW-Cache, nur Index wird neu
+      // gefetcht – robuster gegen hängende Zustände als iframe-only-Reload.
+      floatReload.onclick = () => { window.location.reload(); };
       // ---------------- Fixierter oberer Teil (07.11., v55) ----------------
       // In Ticker-Ansichten (Team-Ticker, ohne Filter, Turnier-Spiel-
       // Detail) soll der Bereich UEBER dem iframe NICHT wegscrollbar
