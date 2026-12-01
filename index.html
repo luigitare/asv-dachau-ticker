@@ -1529,6 +1529,16 @@
       function berlinTag(ts) {
         return new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ts));
       }
+      // v106 (Bugfix 01.12.): "tt.mm.jjjj"-Strings sind NUR innerhalb
+      // eines Monats lexikographisch richtig sortierbar - am Monats-
+      // wechsel (z. B. "06.12.2026" vs. "26.11.2026") warf ein >=/<-
+      // Vergleich alle Spiele des Folgemonats aus den Filtern
+      // (Team-Ansicht seit dem 01.12. komplett leer). tagKey dreht den
+      // Tag in sortierfaehiges "jjjjmmtt" um; REIHENFOLGE-Vergleiche
+      // (>=, <, Sortierung) NUR damit, Gleichheit (===) unberuehrt.
+      function tagKey(tag) {
+        return (tag || "").split(".").reverse().join("");
+      }
       // Zeigt ALLE Spiele der gewaehlten Mannschaft aus dem Ticker-Index
       // (Zeitfenster ca. ±7 Tage, Liga- UND Pokal-Spiele, da per teamId
       // ueber alle Wettbewerbe gematcht wird), aufsteigend nach Datum
@@ -1591,7 +1601,12 @@
         // (gleicher Mechanik wie heuteSort) – LIVE- und geplante Spiele
         // sind nie aelter als heute und bleiben unberuehrt.
         const vgGrenze = berlinTag(Date.now() - 5 * 24 * 60 * 60 * 1000);
-        const spiele = tickerIndex.filter(istTeam).filter((m) => m.tag >= vgGrenze).sort((a, b) => rang(a) - rang(b) || a.date - b.date);
+        // v106: Reihenfolge-Vergleich ueber tagKey - das alte
+        // "m.tag >= vgGrenze" warf am Monatswechsel alle Spiele des
+        // Folgemonats raus (Ursache fuer die leere Team-Ansicht ab
+        // 01.12., U16 II weiblich usw.).
+        const vgKey = tagKey(vgGrenze);
+        const spiele = tickerIndex.filter(istTeam).filter((m) => tagKey(m.tag) >= vgKey).sort((a, b) => rang(a) - rang(b) || a.date - b.date);
         // v96 (Nutzer-Wunsch 20.11.): VERWAISTE PINS AUTOMATISCH ENTFERNEN.
         // Pins verfielen bisher NIE (31.10.-Beschluss, "laufen still mit") –
         // bleibt das gepinnte Spiel aber dauerhaft weg (Geisterspiel, das
@@ -1817,11 +1832,13 @@
           const vorgesternTag = berlinTag(Date.now() - 48 * 3600000);
           // Filter (Nutzer-Wunsch 02.11.): ab HEUTE inklusive - heute
           // Beendete bleiben, aeltere Beendete nur noch im 2-Tage-
-          // Fenster (v82). berlinTag = "tt.mm.jjjj", lexikographisch.
+          // Fenster (v82). v106: "ab heute" jetzt ueber tagKey
+          // vergleichen - "tag >= heute" warf am Monats-/Jahreswechsel
+          // kommende Spiele des Folgemonats/-jahres aus der Liste.
           const spiele = tickerIndex
             .filter((m) => {
               const tag = m.tag;
-              if (!(((tag >= heute && (!m.fi || tag === heute)) ||
+              if (!(((tagKey(tag) >= tagKey(heute) && (!m.fi || tag === heute)) ||
                 (m.fi && (tag === gesternTag || tag === vorgesternTag))) &&
                 ((m.t1r && m.t1r.includes("ASV Dachau")) || (m.t2r && m.t2r.includes("ASV Dachau"))))) return false;
               // v66: "Alle maennlich"/"Alle weiblich" – Filter auf den
@@ -1860,7 +1877,10 @@
           // zugeklappt, damit LIVE-/Heute-Spiele im Blick bleiben).
           // Neuester Tag zuerst, innerhalb des Tages wie die
           // kommenden Tage (Mannschaft, dann Uhrzeit).
-          const vgSet = new Set(spiele.filter((m) => m.fi && m.tag < heute));
+          // v106: "< heute" ueber tagKey - am Monatswechsel (01./02.
+          // des Monats) wurden die beendeten Spiele von gestern/
+          // vorgestern sonst nicht als "vergangen" erkannt.
+          const vgSet = new Set(spiele.filter((m) => m.fi && tagKey(m.tag) < tagKey(heute)));
           const vergangene = spiele.filter((m) => vgSet.has(m))
             .sort((a, b) => {
               const ta = a.tag, tb = b.tag;
