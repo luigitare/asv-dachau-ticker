@@ -1805,7 +1805,10 @@
       // Variable, ueberlebt die 3-Min-Refreshes, Reset beim App-Start.
       // v85 (Nutzer-Wunsch 16.11.): standardmaessig AUFGEKLAPPT,
       // zuklappen per Balken weiterhin moeglich.
-      let vgOffen = true;
+      // v108 (Nutzer-Wunsch 01.12.): Ruecknahme von v85 - der Block
+      // ist beim App-Start wieder ZUGEKLAPPT. Manuell geoeffnet
+      // ueberlebt vgOffen weiterhin die 3-Min-Refreshes (Session).
+      let vgOffen = false;
       function renderAsvHeuteRow() {
         asvHeuteRow.innerHTML = "";
         asvHeuteRow.style.display = "none";
