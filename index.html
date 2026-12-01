@@ -1803,11 +1803,9 @@
       }
       // v82 (16.11.): Aufklapp-Zustand "Vergangene Spiele" - Modul-
       // Variable, ueberlebt die 3-Min-Refreshes, Reset beim App-Start.
-      // v85 (Nutzer-Wunsch 16.11.): standardmaessig AUFGEKLAPPT,
-      // zuklappen per Balken weiterhin moeglich.
-      // v108 (Nutzer-Wunsch 01.12.): Ruecknahme von v85 - der Block
-      // ist beim App-Start wieder ZUGEKLAPPT. Manuell geoeffnet
-      // ueberlebt vgOffen weiterhin die 3-Min-Refreshes (Session).
+      // v108 (Nutzer-Wunsch 01.12.): zurueck auf standardmaessig
+      // ZUGEKLAPPT (v85 hatte initial offen; manuell aufgemacht bleibt
+      // waehrend der Session offen, nur der App-Start startet wieder zu).
       let vgOffen = false;
       function renderAsvHeuteRow() {
         asvHeuteRow.innerHTML = "";
