@@ -4,7 +4,7 @@
     {
       "wettbewerb": "00572b76-b0a6-4730-9b69-965ef2c22335",
       "liga": "Obb - Bezirksliga West Frauen",
-      "spiele": 4,
+      "spiele": 6,
       "asvTeams": [
         "ASV Dachau III"
       ],
@@ -17,13 +17,14 @@
     {
       "wettbewerb": "0aef379f-c42c-46a4-95e0-60ea4d7ba214",
       "liga": "2. Bundesliga Männer Süd",
-      "spiele": 1,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau"
       ],
       "gegnerBeispiele": [
         "ASV Dachau",
-        "TuS Kriftel"
+        "TuS Kriftel",
+        "CERATONIA Volleys Eltmann"
       ]
     },
     {
@@ -40,6 +41,19 @@
       ]
     },
     {
+      "wettbewerb": "2e12f116-baa6-4abb-9217-742fcb1ce58a",
+      "liga": "U16 Südliga QQ 1 männlich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau II"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau II",
+        "Gewinner Spiel 2",
+        "Verlierer Spiel 2"
+      ]
+    },
+    {
       "wettbewerb": "3239c1ea-ccad-410d-9205-004695d3f5c6",
       "liga": "Dritte Liga Ost Männer",
       "spiele": 2,
@@ -48,8 +62,8 @@
       ],
       "gegnerBeispiele": [
         "ASV Dachau II",
-        "TSV Eibelstadt",
-        "VSV Jena"
+        "VSV Jena",
+        "FTM Schwabing"
       ]
     },
     {
@@ -68,7 +82,7 @@
     {
       "wettbewerb": "71d66706-e82e-4bc8-bd7f-2ce0939496a5",
       "liga": "Landesliga Süd-West Männer",
-      "spiele": 3,
+      "spiele": 4,
       "asvTeams": [
         "ASV Dachau IV"
       ],
@@ -120,7 +134,7 @@
     {
       "wettbewerb": "aea4d3ff-56de-403a-b67d-2fba4bf83fb8",
       "liga": "Obb - Bezirksliga West Männer",
-      "spiele": 4,
+      "spiele": 6,
       "asvTeams": [
         "ASV Dachau V"
       ],
@@ -211,7 +225,7 @@
     {
       "wettbewerb": "d5f041f4-9e64-427c-ba0d-a05d4466f98c",
       "liga": "Obb - Bezirksklasse 2 Männer",
-      "spiele": 2,
+      "spiele": 4,
       "asvTeams": [
         "ASV Dachau VI"
       ],
@@ -224,7 +238,7 @@
     {
       "wettbewerb": "e4d55a45-caac-4452-9aee-9c3491273b78",
       "liga": "Obb - Kreisliga 3 Männer",
-      "spiele": 8,
+      "spiele": 12,
       "asvTeams": [
         "ASV Dachau VII",
         "ASV Dachau VIII"
@@ -238,14 +252,14 @@
     {
       "wettbewerb": "ea2fc469-c865-4b9b-a457-eb9b4debced0",
       "liga": "Dritte Liga Ost Frauen",
-      "spiele": 3,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau"
       ],
       "gegnerBeispiele": [
         "ASV Dachau",
-        "Neuseenland - Volleys Markkleeberg II",
-        "Chemnitzer VV"
+        "Chemnitzer VV",
+        "MTV Rosenheim"
       ]
     }
   ]
