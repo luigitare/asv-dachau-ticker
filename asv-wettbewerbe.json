@@ -4,14 +4,14 @@
     {
       "wettbewerb": "00572b76-b0a6-4730-9b69-965ef2c22335",
       "liga": "Obb - Bezirksliga West Frauen",
-      "spiele": 6,
+      "spiele": 4,
       "asvTeams": [
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
-        "VfB Eichstätt",
         "ASV Dachau III",
-        "TUSC Obermenzing"
+        "SV Stammham",
+        "SC Freising II"
       ]
     },
     {
@@ -22,9 +22,9 @@
         "ASV Dachau"
       ],
       "gegnerBeispiele": [
+        "CERATONIA Volleys Eltmann",
         "ASV Dachau",
-        "TuS Kriftel",
-        "CERATONIA Volleys Eltmann"
+        "VC Dresden"
       ]
     },
     {
@@ -35,9 +35,9 @@
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
+        "Donauholz Volleys Ingolstadt",
         "ASV Dachau III",
-        "TSV Mühldorf II",
-        "Donauholz Volleys Ingolstadt"
+        "SC Memmelsdorf"
       ]
     },
     {
@@ -67,6 +67,19 @@
       ]
     },
     {
+      "wettbewerb": "46534dd5-c06d-4ef3-a914-4d1736ab1013",
+      "liga": "U16 Südliga QQ5-6 männlich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau III",
+        "FTM Schwabing",
+        "TSV 1897 Kösching"
+      ]
+    },
+    {
       "wettbewerb": "4e072a0c-8b29-4ab3-b771-a881ec13a085",
       "liga": "Obb - U16 Bezirksklasse 1 weiblich",
       "spiele": 2,
@@ -82,14 +95,14 @@
     {
       "wettbewerb": "71d66706-e82e-4bc8-bd7f-2ce0939496a5",
       "liga": "Landesliga Süd-West Männer",
-      "spiele": 4,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau IV"
       ],
       "gegnerBeispiele": [
+        "TSV Weißenhorn",
         "ASV Dachau IV",
-        "TSV Haunstetten",
-        "Satellites Schwabmünchen"
+        "TSV Haunstetten"
       ]
     },
     {
@@ -134,27 +147,27 @@
     {
       "wettbewerb": "aea4d3ff-56de-403a-b67d-2fba4bf83fb8",
       "liga": "Obb - Bezirksliga West Männer",
-      "spiele": 6,
-      "asvTeams": [
-        "ASV Dachau V"
-      ],
-      "gegnerBeispiele": [
-        "MTV Pfaffenhofen",
-        "ASV Dachau V",
-        "SC Vierkirchen"
-      ]
-    },
-    {
-      "wettbewerb": "b23cdb6e-d8b2-4c4e-ba3d-f5fbfda2c7fe",
-      "liga": "Obb - Kreisliga 2 Frauen",
       "spiele": 4,
       "asvTeams": [
         "ASV Dachau V"
       ],
       "gegnerBeispiele": [
         "ASV Dachau V",
-        "TV Markt Schwaben",
-        "SV Lohhof V"
+        "PSV München",
+        "VfR Garching"
+      ]
+    },
+    {
+      "wettbewerb": "b23cdb6e-d8b2-4c4e-ba3d-f5fbfda2c7fe",
+      "liga": "Obb - Kreisliga 2 Frauen",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau V"
+      ],
+      "gegnerBeispiele": [
+        "SG Moosburg",
+        "ASV Dachau V",
+        "VfB Hallbergmoos"
       ]
     },
     {
@@ -181,6 +194,19 @@
         "TSV Unterhaching",
         "ASV Dachau II",
         "SV Lohhof"
+      ]
+    },
+    {
+      "wettbewerb": "cfda5543-92bf-4990-aa76-171350f491c2",
+      "liga": "Obb - U13 TestQQ männlich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau",
+        "TSV Herrsching",
+        "TSV Unterhaching"
       ]
     },
     {
@@ -212,41 +238,41 @@
     {
       "wettbewerb": "d14a83b4-3109-4be5-835b-e56282234a5b",
       "liga": "Obb - Bezirksklasse 1 Frauen",
-      "spiele": 5,
+      "spiele": 3,
       "asvTeams": [
         "ASV Dachau IV"
       ],
       "gegnerBeispiele": [
-        "SV Lohhof IV",
+        "SV Esting II",
         "ASV Dachau IV",
-        "TSV 1862 Neuburg"
+        "SV Lohhof IV"
       ]
     },
     {
       "wettbewerb": "d5f041f4-9e64-427c-ba0d-a05d4466f98c",
       "liga": "Obb - Bezirksklasse 2 Männer",
-      "spiele": 4,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau VI"
       ],
       "gegnerBeispiele": [
-        "TUSC Obermenzing",
         "ASV Dachau VI",
-        "TSV Forstenried"
+        "FTM Schwabing III",
+        "TSV Herrsching IV"
       ]
     },
     {
       "wettbewerb": "e4d55a45-caac-4452-9aee-9c3491273b78",
       "liga": "Obb - Kreisliga 3 Männer",
-      "spiele": 12,
+      "spiele": 8,
       "asvTeams": [
         "ASV Dachau VII",
         "ASV Dachau VIII"
       ],
       "gegnerBeispiele": [
-        "ASV Dachau VIII",
-        "SV SW München III",
-        "SF Harteck II"
+        "ASV Dachau VII",
+        "SF Harteck II",
+        "SV SW München III"
       ]
     },
     {
@@ -257,9 +283,9 @@
         "ASV Dachau"
       ],
       "gegnerBeispiele": [
+        "MTV Rosenheim",
         "ASV Dachau",
-        "Chemnitzer VV",
-        "MTV Rosenheim"
+        "TSV/TB München"
       ]
     }
   ]
