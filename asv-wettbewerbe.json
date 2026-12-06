@@ -41,19 +41,6 @@
       ]
     },
     {
-      "wettbewerb": "2e12f116-baa6-4abb-9217-742fcb1ce58a",
-      "liga": "U16 Südliga QQ 1 männlich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau II"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau II",
-        "Gewinner Spiel 2",
-        "Verlierer Spiel 2"
-      ]
-    },
-    {
       "wettbewerb": "3239c1ea-ccad-410d-9205-004695d3f5c6",
       "liga": "Dritte Liga Ost Männer",
       "spiele": 2,
@@ -64,19 +51,6 @@
         "ASV Dachau II",
         "VSV Jena",
         "FTM Schwabing"
-      ]
-    },
-    {
-      "wettbewerb": "46534dd5-c06d-4ef3-a914-4d1736ab1013",
-      "liga": "U16 Südliga QQ5-6 männlich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau III"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau III",
-        "FTM Schwabing",
-        "TSV 1897 Kösching"
       ]
     },
     {
@@ -115,6 +89,18 @@
       "gegnerBeispiele": [
         "ASV Dachau III",
         "TUSC Obermenzing II"
+      ]
+    },
+    {
+      "wettbewerb": "82f0b823-c302-4c28-b499-0e857445b4fb",
+      "liga": "U16 Südliga QQ 5/6 männlich",
+      "spiele": 1,
+      "asvTeams": [
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau III",
+        "TSV Unterföhring"
       ]
     },
     {
@@ -173,14 +159,14 @@
     {
       "wettbewerb": "c6bfb1ea-ab19-43cc-b864-ae48865c3c22",
       "liga": "Landesliga Süd-West Frauen",
-      "spiele": 3,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau II"
       ],
       "gegnerBeispiele": [
-        "FC Kleinaitingen II",
         "ASV Dachau II",
-        "SV Esting"
+        "SV Esting",
+        "VSC Donauwörth"
       ]
     },
     {
@@ -286,6 +272,19 @@
         "MTV Rosenheim",
         "ASV Dachau",
         "TSV/TB München"
+      ]
+    },
+    {
+      "wettbewerb": "ef2dbb62-d4b4-4cfe-bddb-3ee7403192e7",
+      "liga": "U16 Südliga QQ 1 männlich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau II"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau II",
+        "Verlierer Spiel 2",
+        "Gewinner Spiel 2"
       ]
     }
   ]
