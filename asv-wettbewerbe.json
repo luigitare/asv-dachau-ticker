@@ -82,25 +82,27 @@
     {
       "wettbewerb": "763cb322-2533-4ef9-a591-667f32425649",
       "liga": "Obb - U13 Querqualifikation 2 männlich",
-      "spiele": 1,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
         "ASV Dachau III",
-        "TUSC Obermenzing II"
+        "TUSC Obermenzing II",
+        "TSV Penzberg"
       ]
     },
     {
       "wettbewerb": "82f0b823-c302-4c28-b499-0e857445b4fb",
       "liga": "U16 Südliga QQ 5/6 männlich",
-      "spiele": 1,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
         "ASV Dachau III",
-        "TSV Unterföhring"
+        "TSV Unterföhring",
+        "FTM Schwabing"
       ]
     },
     {
