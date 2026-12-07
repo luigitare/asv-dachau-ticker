@@ -41,6 +41,20 @@
       ]
     },
     {
+      "wettbewerb": "1d4a552a-5521-4226-a61c-eea1f747f43e",
+      "liga": "Obb - Querquali 1 männlich",
+      "spiele": 4,
+      "asvTeams": [
+        "ASV Dachau",
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "TUS Oberding",
+        "ASV Dachau III",
+        "SV Germering"
+      ]
+    },
+    {
       "wettbewerb": "3239c1ea-ccad-410d-9205-004695d3f5c6",
       "liga": "Dritte Liga Ost Männer",
       "spiele": 2,
@@ -119,6 +133,19 @@
       ]
     },
     {
+      "wettbewerb": "92040698-62a0-4624-8eb5-8e8159210cb7",
+      "liga": "Obb - U14 Bezirksliga weiblich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau"
+      ],
+      "gegnerBeispiele": [
+        "Lechrain Volleys",
+        "ASV Dachau",
+        "Lechrain Volleys II"
+      ]
+    },
+    {
       "wettbewerb": "9aa47aa1-03eb-48dc-8e57-e7da5885eb6f",
       "liga": "Obb - U13 Querqualifikation 1 männlich",
       "spiele": 7,
@@ -159,6 +186,20 @@
       ]
     },
     {
+      "wettbewerb": "c5402641-3050-4552-9940-a66129e9ef71",
+      "liga": "Obb - U14 Bezirksklasse 1 weiblich",
+      "spiele": 4,
+      "asvTeams": [
+        "ASV Dachau II",
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau II",
+        "TSV Eint. Karlsfeld",
+        "ASV Dachau III"
+      ]
+    },
+    {
       "wettbewerb": "c6bfb1ea-ab19-43cc-b864-ae48865c3c22",
       "liga": "Landesliga Süd-West Frauen",
       "spiele": 2,
@@ -185,6 +226,19 @@
       ]
     },
     {
+      "wettbewerb": "cd907f3d-a1b3-41c9-b95e-96deab1cc61f",
+      "liga": "Obb - U18 Bezirksklasse 2 weiblich",
+      "spiele": 2,
+      "asvTeams": [
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau III",
+        "SV Lohhof II",
+        "FTM Schwabing"
+      ]
+    },
+    {
       "wettbewerb": "cfda5543-92bf-4990-aa76-171350f491c2",
       "liga": "Obb - U13 TestQQ männlich",
       "spiele": 2,
@@ -200,7 +254,7 @@
     {
       "wettbewerb": "d0b78033-2e7c-491d-ac72-1e71f059b8a5",
       "liga": "Obb - U20 Bezirksliga weiblich",
-      "spiele": 2,
+      "spiele": 3,
       "asvTeams": [
         "ASV Dachau II"
       ],
@@ -226,14 +280,14 @@
     {
       "wettbewerb": "d14a83b4-3109-4be5-835b-e56282234a5b",
       "liga": "Obb - Bezirksklasse 1 Frauen",
-      "spiele": 3,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau IV"
       ],
       "gegnerBeispiele": [
-        "SV Esting II",
+        "SV Lohhof IV",
         "ASV Dachau IV",
-        "SV Lohhof IV"
+        "SV Lohhof III"
       ]
     },
     {
@@ -274,6 +328,18 @@
         "MTV Rosenheim",
         "ASV Dachau",
         "TSV/TB München"
+      ]
+    },
+    {
+      "wettbewerb": "ebbee4c1-866b-4161-ba64-574292a1e5cf",
+      "liga": "Obb - Querquali 3 männlich",
+      "spiele": 1,
+      "asvTeams": [
+        "ASV Dachau II"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau II",
+        "SV Wacker Burghausen II"
       ]
     },
     {
