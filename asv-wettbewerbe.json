@@ -4,14 +4,14 @@
     {
       "wettbewerb": "00572b76-b0a6-4730-9b69-965ef2c22335",
       "liga": "Obb - Bezirksliga West Frauen",
-      "spiele": 4,
+      "spiele": 2,
       "asvTeams": [
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
+        "PSV München",
         "ASV Dachau III",
-        "SV Stammham",
-        "SC Freising II"
+        "SV Stammham"
       ]
     },
     {
@@ -44,12 +44,11 @@
     {
       "wettbewerb": "12ad8590-9ed2-4e10-9356-9c296bed5568",
       "liga": "Regionalliga Süd-Ost Männer",
-      "spiele": 2,
+      "spiele": 1,
       "asvTeams": [
         "ASV Dachau III"
       ],
       "gegnerBeispiele": [
-        "Donauholz Volleys Ingolstadt",
         "ASV Dachau III",
         "SC Memmelsdorf"
       ]
@@ -94,19 +93,6 @@
       ]
     },
     {
-      "wettbewerb": "4e072a0c-8b29-4ab3-b771-a881ec13a085",
-      "liga": "Obb - U16 Bezirksklasse 1 weiblich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau III"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau III",
-        "SV Eitensheim",
-        "SV Lohhof II"
-      ]
-    },
-    {
       "wettbewerb": "71d66706-e82e-4bc8-bd7f-2ce0939496a5",
       "liga": "Landesliga Süd-West Männer",
       "spiele": 2,
@@ -117,45 +103,6 @@
         "TSV Weißenhorn",
         "ASV Dachau IV",
         "TSV Haunstetten"
-      ]
-    },
-    {
-      "wettbewerb": "763cb322-2533-4ef9-a591-667f32425649",
-      "liga": "Obb - U13 Querqualifikation 2 männlich",
-      "spiele": 4,
-      "asvTeams": [
-        "ASV Dachau III"
-      ],
-      "gegnerBeispiele": [
-        "TSV Unterhaching III",
-        "ASV Dachau III",
-        "TUSC Obermenzing II"
-      ]
-    },
-    {
-      "wettbewerb": "82f0b823-c302-4c28-b499-0e857445b4fb",
-      "liga": "U16 Südliga QQ 5/6 männlich",
-      "spiele": 4,
-      "asvTeams": [
-        "ASV Dachau III"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau III",
-        "FTM Schwabing",
-        "TSV Unterföhring"
-      ]
-    },
-    {
-      "wettbewerb": "906589ab-7222-4fbd-9f1b-12b36862517b",
-      "liga": "Obb - U20 Bezirksklasse 1 weiblich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau III"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau III",
-        "TV Planegg Krailling II",
-        "Amper Volleys"
       ]
     },
     {
@@ -172,43 +119,31 @@
       ]
     },
     {
-      "wettbewerb": "9aa47aa1-03eb-48dc-8e57-e7da5885eb6f",
-      "liga": "Obb - U13 Querqualifikation 1 männlich",
-      "spiele": 7,
-      "asvTeams": [
-        "ASV Dachau II",
-        "ASV Dachau IV"
-      ],
-      "gegnerBeispiele": [
-        "FC Kirchweidach",
-        "ASV Dachau II",
-        "MTV München"
-      ]
-    },
-    {
       "wettbewerb": "aea4d3ff-56de-403a-b67d-2fba4bf83fb8",
       "liga": "Obb - Bezirksliga West Männer",
-      "spiele": 4,
-      "asvTeams": [
-        "ASV Dachau V"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau V",
-        "PSV München",
-        "VfR Garching"
-      ]
-    },
-    {
-      "wettbewerb": "b23cdb6e-d8b2-4c4e-ba3d-f5fbfda2c7fe",
-      "liga": "Obb - Kreisliga 2 Frauen",
       "spiele": 2,
       "asvTeams": [
         "ASV Dachau V"
       ],
       "gegnerBeispiele": [
-        "SG Moosburg",
         "ASV Dachau V",
-        "VfB Hallbergmoos"
+        "TV Planegg Krailling",
+        "TSV Eint. Karlsfeld"
+      ]
+    },
+    {
+      "wettbewerb": "b8c74624-00ff-40b5-9925-19a539d9307d",
+      "liga": "Obb - U12 Kreisliga 4 männlich",
+      "spiele": 9,
+      "asvTeams": [
+        "ASV Dachau",
+        "ASV Dachau III",
+        "ASV Dachau IV"
+      ],
+      "gegnerBeispiele": [
+        "ASV Dachau III",
+        "TSV Herrsching III",
+        "ASV Dachau IV"
       ]
     },
     {
@@ -226,32 +161,6 @@
       ]
     },
     {
-      "wettbewerb": "c6bfb1ea-ab19-43cc-b864-ae48865c3c22",
-      "liga": "Landesliga Süd-West Frauen",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau II"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau II",
-        "SV Esting",
-        "VSC Donauwörth"
-      ]
-    },
-    {
-      "wettbewerb": "c7a7d183-b089-47c4-a0b8-cf7c625acf4a",
-      "liga": "Obb - U16 Bezirksliga weiblich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau II"
-      ],
-      "gegnerBeispiele": [
-        "TSV Unterhaching",
-        "ASV Dachau II",
-        "SV Lohhof"
-      ]
-    },
-    {
       "wettbewerb": "cd907f3d-a1b3-41c9-b95e-96deab1cc61f",
       "liga": "Obb - U18 Bezirksklasse 2 weiblich",
       "spiele": 2,
@@ -262,58 +171,6 @@
         "ASV Dachau III",
         "SV Lohhof II",
         "FTM Schwabing"
-      ]
-    },
-    {
-      "wettbewerb": "cfda5543-92bf-4990-aa76-171350f491c2",
-      "liga": "Obb - U13 TestQQ männlich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau",
-        "TSV Herrsching",
-        "TSV Unterhaching"
-      ]
-    },
-    {
-      "wettbewerb": "d0b78033-2e7c-491d-ac72-1e71f059b8a5",
-      "liga": "Obb - U20 Bezirksliga weiblich",
-      "spiele": 3,
-      "asvTeams": [
-        "ASV Dachau II"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau II",
-        "TSV Unterhaching",
-        "SV Esting"
-      ]
-    },
-    {
-      "wettbewerb": "d1148f44-a0fb-4476-aca5-a5e3aaa2b478",
-      "liga": "Obb - U20 Kreisliga 2 weiblich",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau IV"
-      ],
-      "gegnerBeispiele": [
-        "ASV Dachau IV",
-        "TUSC Obermenzing II - a.K.",
-        "SF Harteck"
-      ]
-    },
-    {
-      "wettbewerb": "d14a83b4-3109-4be5-835b-e56282234a5b",
-      "liga": "Obb - Bezirksklasse 1 Frauen",
-      "spiele": 2,
-      "asvTeams": [
-        "ASV Dachau IV"
-      ],
-      "gegnerBeispiele": [
-        "SV Lohhof IV",
-        "ASV Dachau IV",
-        "SV Lohhof III"
       ]
     },
     {
@@ -332,15 +189,15 @@
     {
       "wettbewerb": "e4d55a45-caac-4452-9aee-9c3491273b78",
       "liga": "Obb - Kreisliga 3 Männer",
-      "spiele": 8,
+      "spiele": 4,
       "asvTeams": [
         "ASV Dachau VII",
         "ASV Dachau VIII"
       ],
       "gegnerBeispiele": [
         "ASV Dachau VII",
-        "SF Harteck II",
-        "SV SW München III"
+        "MTV München IV",
+        "ASV Dachau VIII"
       ]
     },
     {
@@ -368,16 +225,16 @@
       ]
     },
     {
-      "wettbewerb": "ef2dbb62-d4b4-4cfe-bddb-3ee7403192e7",
-      "liga": "U16 Südliga QQ 1 männlich",
+      "wettbewerb": "f0b55854-4970-4846-bfd5-07e591d4f37d",
+      "liga": "Obb - U18  Rankingturnier 3 männlich",
       "spiele": 4,
       "asvTeams": [
-        "ASV Dachau II"
+        "ASV Dachau III"
       ],
       "gegnerBeispiele": [
-        "ASV Dachau II",
-        "MTV Pfaffenhofen",
-        "TSV Unterhaching III"
+        "ASV Dachau III",
+        "TSV Vaterstetten",
+        "SV Wacker Burghausen"
       ]
     }
   ]
