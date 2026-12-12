@@ -1,4 +1,4 @@
-const CACHE = "asv-dachau-v108";
+const CACHE = "asv-dachau-v109";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./logo_c.svg"];
 
 self.addEventListener("install", (event) => {

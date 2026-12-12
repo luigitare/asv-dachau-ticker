@@ -1432,15 +1432,13 @@
           else t.querySelector("#e-fremd-ticker").classList.add("active");
           const frEl = t.querySelector(".ticker-frame");
           const src = pinOf(fremdPinKey(state.fremd)) || (TICKER_BASE + state.fremd.series);
-          // Ohne Spiel im ±7-Tage-Fenster (und ohne Pin) KEIN Ticker-iframe
-          if (teamOhneSpiel(t, state.fremd)) {
-            if (frEl.src !== "about:blank") frEl.src = "about:blank";
-            frEl.style.display = "none";
-          } else {
-            frEl.style.display = "";
-            if (frEl.src !== src && frEl.src !== "about:blank") frEl.src = src;
-            if (!frEl.src) frEl.src = src;
-          }
+          // Ohne EIGENES Spiel im ±7-Tage-Fenster bleibt der Ticker-iframe
+          // jetzt sichtbar und zeigt die Liga-Spiele (Nutzer-Wunsch 13.12.,
+          // vorher v25/v34: iframe ausblenden – die keinspiel-Zeile darueber
+          // klaert auf, dass es kein Spiel der selektierten Mannschaft gibt).
+          frEl.style.display = "";
+          if (frEl.src !== src && frEl.src !== "about:blank") frEl.src = src;
+          if (!frEl.src || frEl.src === "about:blank") frEl.src = src;
           t.querySelector(".fallback-link").href = src;
           return;
         }
@@ -1457,18 +1455,13 @@
         // oder Liga-Ansicht
         const f = t.el.querySelector(".ticker-frame");
         const src = targetSrc(t);
-        // Nutzer-Wunsch 31.10.: Ohne Spiel im ±7-Tage-Fenster (Index
-        // geladen, kein Treffer) und ohne angepinntes Spiel erscheint
-        // KEIN Live-Ticker-iframe – die "keinspiel"-Zeile uebernimmt
-        // die Info ueber dem Tickerbereich.
-        if (teamOhneSpiel(t, null)) {
-          if (f.src !== "about:blank") f.src = "about:blank";
-          f.style.display = "none";
-        } else {
-          f.style.display = "";
-          if (f.src !== src && f.src !== "about:blank") f.src = src;
-          if (!f.src) f.src = src;
-        }
+        // Nutzer-Wunsch 13.12.: Ohne EIGENES Spiel im ±7-Tage-Fenster
+        // bleibt der Ticker-iframe sichtbar und zeigt die Liga-Spiele
+        // (gleiche src wie ohne Pin) – die keinspiel-Zeile darueber
+        // klaert auf (vorher v25/v34: iframe ausblenden).
+        f.style.display = "";
+        if (f.src !== src && f.src !== "about:blank") f.src = src;
+        if (!f.src || f.src === "about:blank") f.src = src;
         // Fallback-Link aktuell halten
         t.el.querySelector(".fallback-link").href = src;
       }
@@ -1619,19 +1612,21 @@
         const altePinUrl = pinOf(pinKeyVorab);
         if (altePinUrl && !spiele.some((m) => tickerDetailUrl(m) === altePinUrl)) setPin(pinKeyVorab, "");
         if (!spiele.length) {
-          // Kein Spiel der gewaehlten Mannschaft im ±7-Tage-Fenster:
-          // Info-Zeile ueber dem Ticker – und der Live-Ticker (iframe)
-          // bleibt weg. Ausnahme: ein Spiel ist per URL angepinnt,
-          // dann bleibt der Ticker natuerlich sichtbar (31.10.).
+          // Kein Spiel der GEWAEHLTEN Mannschaft im ±7-Tage-Fenster:
+          // Info-Zeile mit klarem Zusatz ueber dem Ticker – der iframe
+          // zeigt jetzt die Liga-Spiele der Mannschaft (Nutzer-Wunsch
+          // 13.12., vorher v25/v34: iframe ausblenden).
           const pk = fr ? fremdPinKey(fr) : t.idx;
           const pinAktiv = !!pinOf(pk);
           const frame = fr ? t.querySelector(".ticker-frame")
                            : (t.el ? t.el.querySelector(".ticker-frame") : null);
-          heuteRow.innerHTML = '<div class="keinspiel">ℹ️ Im Zeitraum ± 7 Tagen findet kein Spiel statt.</div>';
+          heuteRow.innerHTML = '<div class="keinspiel">ℹ️ Im Zeitraum ± 7 Tagen findet kein Spiel der selektierten Mannschaft statt.</div>';
           heuteRow.style.display = "block";
           if (frame) {
-            if (frame.src !== "about:blank") frame.src = "about:blank";
-            frame.style.display = "none";
+            const ligaSrc = pinAktiv ? pinOf(pk) : (fr ? (TICKER_BASE + fr.series) : targetSrc(t));
+            frame.style.display = "";
+            if (frame.src !== ligaSrc && frame.src !== "about:blank") frame.src = ligaSrc;
+            if (!frame.src || frame.src === "about:blank") frame.src = ligaSrc;
           }
           return;
         }
