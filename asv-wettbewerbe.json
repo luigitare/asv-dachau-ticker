@@ -55,16 +55,15 @@
     },
     {
       "wettbewerb": "1d4a552a-5521-4226-a61c-eea1f747f43e",
-      "liga": "Obb - Querquali 1 männlich",
+      "liga": "Obb - U14 QQ 1 männlich",
       "spiele": 4,
       "asvTeams": [
-        "ASV Dachau",
-        "ASV Dachau III"
+        "ASV Dachau"
       ],
       "gegnerBeispiele": [
-        "TUS Oberding",
-        "ASV Dachau III",
-        "SV Germering"
+        "SV Wacker Burghausen",
+        "ASV Dachau",
+        "TSV Gars"
       ]
     },
     {
@@ -95,14 +94,13 @@
     {
       "wettbewerb": "71d66706-e82e-4bc8-bd7f-2ce0939496a5",
       "liga": "Landesliga Süd-West Männer",
-      "spiele": 2,
+      "spiele": 1,
       "asvTeams": [
         "ASV Dachau IV"
       ],
       "gegnerBeispiele": [
-        "TSV Weißenhorn",
-        "ASV Dachau IV",
-        "TSV Haunstetten"
+        "TSV Haunstetten",
+        "ASV Dachau IV"
       ]
     },
     {
@@ -214,14 +212,15 @@
     },
     {
       "wettbewerb": "ebbee4c1-866b-4161-ba64-574292a1e5cf",
-      "liga": "Obb - Querquali 3 männlich",
-      "spiele": 1,
+      "liga": "Obb - U14 QQ 3 männlich",
+      "spiele": 4,
       "asvTeams": [
         "ASV Dachau II"
       ],
       "gegnerBeispiele": [
         "ASV Dachau II",
-        "SV Wacker Burghausen II"
+        "TUSC Obermenzing",
+        "TSV Mühldorf"
       ]
     },
     {
