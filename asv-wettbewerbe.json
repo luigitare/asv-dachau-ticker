@@ -69,7 +69,7 @@
     {
       "wettbewerb": "2e36dae5-1651-4d6f-93b0-b7c22fe14473",
       "liga": "Obb - U18 QQ 3 männlich",
-      "spiele": 2,
+      "spiele": 3,
       "asvTeams": [
         "ASV Dachau II"
       ],
@@ -132,16 +132,16 @@
     {
       "wettbewerb": "b8c74624-00ff-40b5-9925-19a539d9307d",
       "liga": "Obb - U12 Kreisliga 4 männlich",
-      "spiele": 10,
+      "spiele": 11,
       "asvTeams": [
         "ASV Dachau",
         "ASV Dachau III",
         "ASV Dachau IV"
       ],
       "gegnerBeispiele": [
-        "ASV Dachau III",
-        "TSV Herrsching III",
-        "ASV Dachau IV"
+        "TSV Herrsching",
+        "ASV Dachau",
+        "ASV Dachau III"
       ]
     },
     {
