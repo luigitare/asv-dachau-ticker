@@ -1,0 +1,59 @@
+name: Ticker-Abruf-Test
+
+# Befristeter Test: Kann GitHub die Ticker-Daten zuverlässig abrufen
+# (als möglicher Ersatz für Home Assistant)?
+# Schreibt NICHTS ins Repository. Ergebnis steht im Log und in der
+# Zusammenfassung jedes Laufs. Nach dem 04.01.2027 wird nicht mehr
+# abgerufen; danach diese Datei löschen.
+on:
+  schedule:
+    - cron: "17 */4 * * *" # 6 Läufe pro Tag (UTC)
+  workflow_dispatch:
+  push:
+    branches: ["claude/project-thread-ngdpl1"]
+    paths: [".github/workflows/ticker-abruf-test.yml"]
+
+permissions: {}
+
+concurrency:
+  group: ticker-abruf-test
+
+jobs:
+  abruf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: BVV, VBL und DVV je einmal abrufen
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20270104 ]; then
+            echo "Testzeitraum vorbei, kein Abruf."
+            exit 0
+          fi
+          ip=$(curl -s --max-time 10 https://api.ipify.org || echo unbekannt)
+          {
+            echo "Runner-IP: $ip"
+            echo
+            echo "| Ticker | HTTP | Bytes | Spiele |"
+            echo "|---|---|---|---|"
+          } > ergebnis.md
+
+          abruf() {
+            code=$(curl -sS --compressed --max-time 60 \
+              -H "Origin: $2" -H "Referer: $2/" \
+              -H "Accept: application/json" \
+              -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64)" \
+              -o "$1.json" -w '%{http_code}' \
+              "https://backend.sams-ticker.de/live/indoor/tickers/$1") || code="Fehler ($code)"
+            bytes=$(stat -c %s "$1.json" 2>/dev/null || echo 0)
+            spiele=$(jq '[.matchDays[].matches[]] | length' "$1.json" 2>/dev/null) || spiele="-"
+            echo "| $1 | $code | $bytes | $spiele |" >> ergebnis.md
+          }
+
+          abruf bvv https://bvv.sams-ticker.de
+          sleep 5
+          abruf vbl https://www.vbl-ticker.de
+          sleep 5
+          abruf dvv https://dvv.sams-ticker.de
+
+          cat ergebnis.md
+          cat ergebnis.md >> "$GITHUB_STEP_SUMMARY"
