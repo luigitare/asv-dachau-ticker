@@ -747,6 +747,31 @@
       // (im Ticker auf die Liga navigieren und die URL kopieren).
       const tickerIdOf = (t) => t.tickerId || t.wettbewerb;
 
+      // ---------------- Speicher-Schluessel je Mannschaft (v110) ----------------
+      // Auswahl und Pins werden mit Wettbewerb- und Team-Id gespeichert,
+      // nicht mit der Position in CONFIG: Sonst zeigt nach dem Einfuegen
+      // einer neuen Zeile jede gespeicherte Auswahl darunter auf die
+      // falsche Mannschaft. Im Speicher der laufenden App bleibt es bei
+      // der Position (idx), umgerechnet wird nur beim Laden/Speichern.
+      const entryKey = (idx) => CONFIG[idx] ? "team|" + CONFIG[idx].wettbewerb + "|" + CONFIG[idx].teamId : null;
+      // Reihenfolge der Mannschaften bis v109 (Anfang der Team-Id), um alte
+      // Speicherstaende umzurechnen. NICHT aendern, auch nicht bei neuen
+      // oder geloeschten CONFIG-Zeilen.
+      const REIHENFOLGE_V109 = ("82ec9fd4 150507cf dd1a629b 688e4da0 b2ec1478 1e82716a 7aae620c 1574a5d2 7e4a3f5d 3ea63380 " +
+        "305cf183 84934bb5 d0bb17c3 368c5a41 d9de5760 051f4ba6 f0dfa9ca f552c499 34256a90 33d188cb " +
+        "a690fcee f4b20613 73465466 8823de48 53120ed9 834f340c d718aaca 9d214264 5cbbcab8 cf075d5c " +
+        "6cdbfc3f b16d5394 26cb64d0 2d34fb80 48f650cd 7181717f 43ec99d0 8f88770c bc3dbf98 871ee80e " +
+        "6be0c866 e681ea51 052562d3 9d1d1f61 c3872cef bf39aabb b19ee961 fb015bbf f89f2bb1 31eb997b " +
+        "76d4424e 22014cb0 c57102ca").split(" ");
+      // Gespeicherter Wert (neu: Schluessel, bis v109: Position) -> idx,
+      // null wenn es die Mannschaft nicht mehr gibt
+      function entryIdx(wert) {
+        if (wert === null || wert === undefined) return null;
+        const alt = /^\d+$/.test(String(wert)) ? REIHENFOLGE_V109[Number(wert)] : null;
+        const i = CONFIG.findIndex((e, n) => alt ? e.teamId.startsWith(alt) : entryKey(n) === wert);
+        return i < 0 ? null : i;
+      }
+
       // ---------------- Angepinnte Spiel-Ticker ----------------
       // Pro Team kann eine Detail-URL (bvv.sams-ticker.de/detail/...)
       // gespeichert werden: Beim Laden startet der Ticker dann direkt
@@ -754,9 +779,17 @@
       const PIN_KEY = "asv-dachau-pins-v1";
       let pins = {};
       try { pins = JSON.parse(localStorage.getItem(PIN_KEY) || "{}") || {}; } catch (e) { pins = {}; }
-      function pinOf(idx) { return pins[String(idx)] || ""; }
+      // Pins bis v109 lagen unter der Position: auf Schluessel umstellen
+      Object.keys(pins).filter((k) => /^\d+$/.test(k)).forEach((k) => {
+        const i = entryIdx(k);
+        if (i !== null) pins[entryKey(i)] = pins[k];
+        delete pins[k];
+      });
+      // idx: Position in CONFIG oder eigener Schluessel ("nofilter", "fremd|...")
+      const pinKeyOf = (idx) => typeof idx === "number" ? entryKey(idx) : idx;
+      function pinOf(idx) { return pins[pinKeyOf(idx)] || ""; }
       function setPin(idx, url) {
-        if (url) pins[String(idx)] = url; else delete pins[String(idx)];
+        if (url) pins[pinKeyOf(idx)] = url; else delete pins[pinKeyOf(idx)];
         try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch (e) { }
       }
       function targetSrc(t) { return pinOf(t.idx) || t.externalUrl || (TICKER_BASE + tickerIdOf(t)); }
@@ -771,6 +804,13 @@
         if (saved && typeof saved === "object") state = Object.assign(
           { cat: null, grp: null, entry: null, noFilter: false, asvHeute: false, asvKat: null, search: false, fremd: null, wettb: null, lastCat: null, lastGrpByCat: {}, lastEntryByGrp: {} }, saved
         );
+        state.entry = entryIdx(state.entry);
+        const letzte = {};
+        Object.entries(state.lastEntryByGrp || {}).forEach(([k, v]) => {
+          const i = entryIdx(v);
+          if (i !== null) letzte[k] = i;
+        });
+        state.lastEntryByGrp = letzte;
       } catch (e) { /* ignorieren */ }
       // Such-Modus nie als Startzustand wiederherstellen (Eingabefeld
       // wäre nach Neuladen ohnehin leer)
@@ -783,7 +823,10 @@
       }
 
       function saveState() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ }
+        const letzte = {};
+        Object.entries(state.lastEntryByGrp).forEach(([k, v]) => { letzte[k] = entryKey(v); });
+        const daten = Object.assign({}, state, { entry: entryKey(state.entry), lastEntryByGrp: letzte });
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(daten)); } catch (e) { /* ignorieren */ }
       }
 
       // ---------------- Views vorbereiten ----------------
@@ -1062,13 +1105,18 @@
       window.addEventListener("resize", () => { if (tbLockAktiv) fixiereTicker(); });
       // ---------------- Teilen (runder Knopf) + Deep-Links ----------------
       // Der Link oeffnet beim Empfaenger dieselbe Ansicht: ?q= Suche,
-      // ?team= ASV-Mannschaft (ueber die Wettbewerb-Id), ?fremd= fremdes
-      // Team (series|teamId|Name) - ohne dass er selbst suchen muss.
+      // ?team= ASV-Mannschaft (Wettbewerb-Id, dazu &id= Team-Id), ?fremd=
+      // fremdes Team (series|teamId|Name) - ohne dass er selbst suchen muss.
+      // v110: Die Team-Id ist noetig, weil mehrere ASV-Teams im selben
+      // Wettbewerb spielen (der Link von Herren 8 oeffnete Herren 7).
       const APP_URL = "https://luigitare.github.io/asv-dachau-ticker/";
       function deepLink() {
         if (state.search && suchText.trim()) return APP_URL + "?q=" + encodeURIComponent(suchText.trim());
         if (state.fremd) return APP_URL + "?fremd=" + state.fremd.series + "|" + state.fremd.teamId + "|" + encodeURIComponent(state.fremd.name);
-        if (state.entry !== null && CONFIG[state.entry]) return APP_URL + "?team=" + CONFIG[state.entry].wettbewerb;
+        if (state.entry !== null && CONFIG[state.entry]) {
+          const e = CONFIG[state.entry];
+          return APP_URL + "?team=" + e.wettbewerb + "&id=" + e.teamId;
+        }
         return APP_URL;
       }
       function shareDaten() {
@@ -2907,7 +2955,10 @@
           state.search = true; state.fremd = null; state.wettb = null;
           suchText = q; menuOpen = true;
         } else if (team) {
-          const t = CONFIG.find((e) => e.wettbewerb === team);
+          // Alte Links ohne &id= oeffnen wie bisher das erste Team des Wettbewerbs
+          const id = p.get("id");
+          const t = CONFIG.find((e) => e.wettbewerb === team && e.teamId === id)
+            || CONFIG.find((e) => e.wettbewerb === team);
           if (t) {
             state.noFilter = false; state.asvHeute = false; state.asvKat = null; state.search = false; state.fremd = null; state.wettb = null;
             state.cat = t.cat; state.grp = t.grp; state.entry = t.idx;
