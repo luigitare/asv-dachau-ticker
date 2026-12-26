@@ -1062,13 +1062,18 @@
       window.addEventListener("resize", () => { if (tbLockAktiv) fixiereTicker(); });
       // ---------------- Teilen (runder Knopf) + Deep-Links ----------------
       // Der Link oeffnet beim Empfaenger dieselbe Ansicht: ?q= Suche,
-      // ?team= ASV-Mannschaft (ueber die Wettbewerb-Id), ?fremd= fremdes
-      // Team (series|teamId|Name) - ohne dass er selbst suchen muss.
+      // ?team= ASV-Mannschaft (Wettbewerb-Id, dazu &id= Team-Id), ?fremd=
+      // fremdes Team (series|teamId|Name) - ohne dass er selbst suchen muss.
+      // v110: Die Team-Id ist noetig, weil mehrere ASV-Teams im selben
+      // Wettbewerb spielen (der Link von Herren 8 oeffnete Herren 7).
       const APP_URL = "https://luigitare.github.io/asv-dachau-ticker/";
       function deepLink() {
         if (state.search && suchText.trim()) return APP_URL + "?q=" + encodeURIComponent(suchText.trim());
         if (state.fremd) return APP_URL + "?fremd=" + state.fremd.series + "|" + state.fremd.teamId + "|" + encodeURIComponent(state.fremd.name);
-        if (state.entry !== null && CONFIG[state.entry]) return APP_URL + "?team=" + CONFIG[state.entry].wettbewerb;
+        if (state.entry !== null && CONFIG[state.entry]) {
+          const e = CONFIG[state.entry];
+          return APP_URL + "?team=" + e.wettbewerb + "&id=" + e.teamId;
+        }
         return APP_URL;
       }
       function shareDaten() {
@@ -2907,7 +2912,10 @@
           state.search = true; state.fremd = null; state.wettb = null;
           suchText = q; menuOpen = true;
         } else if (team) {
-          const t = CONFIG.find((e) => e.wettbewerb === team);
+          // Alte Links ohne &id= oeffnen wie bisher das erste Team des Wettbewerbs
+          const id = p.get("id");
+          const t = CONFIG.find((e) => e.wettbewerb === team && e.teamId === id)
+            || CONFIG.find((e) => e.wettbewerb === team);
           if (t) {
             state.noFilter = false; state.asvHeute = false; state.asvKat = null; state.search = false; state.fremd = null; state.wettb = null;
             state.cat = t.cat; state.grp = t.grp; state.entry = t.idx;
