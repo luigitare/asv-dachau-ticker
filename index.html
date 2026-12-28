@@ -478,6 +478,10 @@
          uebernimmt die neue Version und laedt die App genau EINMAL neu
          (controllerchange). Kein Auto-Reload - es wird nie ungefragt
          mitten im Live-Spiel neu gestartet. */
+      .offlinehinweis {
+        font-size: .78rem; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d;
+        border-radius: 10px; padding: .4rem .6rem; margin: 0 0 .5rem; text-align: center;
+      }
       .updateoverlay {
         position: fixed; inset: 0; z-index: 550;
         background: rgba(17, 24, 39, .66);
@@ -549,6 +553,9 @@
         </div>
       </div>
     </div>
+
+    <!-- v111: sichtbar, wenn die Spieldaten aus dem Speicher kommen -->
+    <div class="offlinehinweis" id="offlineHinweis" style="display:none"></div>
 
     <!-- Heute-Zeile: Spiele des gewaehlten Teams, die heute stattfinden -->
     <div id="heuteRow" style="display:none"></div>
@@ -739,7 +746,12 @@
       // Reihenfolge der Stufe-2-Filter
       const GRP_ORDER = { jm: ["U12", "U13", "U14", "U16", "U18"], jw: ["U12", "U13", "U14", "U16", "U18", "U20"] };
 
-      const TICKER_BASE = "https://bvv.sams-ticker.de/matchseries/";
+      // Liga-Ansicht im Ticker, der diesen Wettbewerb fuehrt (v111): Der
+      // BVV-Ticker kennt die Ligen von VBL und DVV nicht und zeigt dort
+      // stattdessen die Spiele aller BVV-Ligen.
+      function tickerSeriesUrl(series, ticker) {
+        return TICKER_HOSTS[ticker || TICKER_OF_SERIES[series] || "bvv"] + "/matchseries/" + series;
+      }
       // Ticker-ID pro Eintrag: Standard = Wettbewerb-Id aus dem Portal.
       // Für Ligen, bei denen der Ticker diese ID nicht kennt (zeigt
       // dann "heutige Spiele" von allen Ligen), die richtige
@@ -792,7 +804,7 @@
         if (url) pins[pinKeyOf(idx)] = url; else delete pins[pinKeyOf(idx)];
         try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch (e) { }
       }
-      function targetSrc(t) { return pinOf(t.idx) || t.externalUrl || (TICKER_BASE + tickerIdOf(t)); }
+      function targetSrc(t) { return pinOf(t.idx) || t.externalUrl || tickerSeriesUrl(tickerIdOf(t), t.ticker); }
       // ---------------- Auswahl-Status ----------------
       // Beim Start: nichts ausgewählt. Falls gespeichert, wird die
       // letzte Auswahl aus dem localStorage wiederhergestellt
@@ -833,9 +845,8 @@
       const teamview = document.getElementById("teamview");
 
       // Für jeden Config-Eintrag einen (versteckten) Container bauen.
-      // Alle .vapi-Container existieren von Anfang an, damit das
-      // BVV-Skript sie beim Laden füllen kann; die iframes werden
-      // erst beim ersten Anzeigen geladen (Performance).
+      // iframes, Spielplan und Tabelle werden erst beim ersten Anzeigen
+      // geladen (Performance).
       CONFIG.forEach((t, i) => {
         t.idx = i;
         const el = document.createElement("div");
@@ -1430,7 +1441,7 @@
         fremdEl = el;
         fremdKey = key;
         const pinKey = fremdPinKey(f);
-        const zielSrc = () => pinOf(pinKey) || (TICKER_BASE + f.series);
+        const zielSrc = () => pinOf(pinKey) || tickerSeriesUrl(f.series);
         el._reload = () => {
           const fr = el.querySelector(".ticker-frame");
           fr.src = "about:blank";
@@ -1479,7 +1490,7 @@
           if (pane) pane.classList.add("active");
           else t.querySelector("#e-fremd-ticker").classList.add("active");
           const frEl = t.querySelector(".ticker-frame");
-          const src = pinOf(fremdPinKey(state.fremd)) || (TICKER_BASE + state.fremd.series);
+          const src = pinOf(fremdPinKey(state.fremd)) || tickerSeriesUrl(state.fremd.series);
           // Ohne EIGENES Spiel im ±7-Tage-Fenster bleibt der Ticker-iframe
           // jetzt sichtbar und zeigt die Liga-Spiele (Nutzer-Wunsch 13.12.,
           // vorher v25/v34: iframe ausblenden – die keinspiel-Zeile darueber
@@ -1498,6 +1509,10 @@
         const pane = t.el.querySelector("#e-" + t.idx + "-" + (state.tab || "ticker"));
         if (pane) pane.classList.add("active");
         else t.el.querySelector("#e-" + t.idx + "-ticker").classList.add("active");
+        // Spielplan + Tabelle dieser Mannschaft laden, sobald einer der
+        // beiden Reiter offen ist (v111). Beim App-Start gibt es ladeVapi
+        // noch nicht, der Loader ruft showEntry() dann selbst auf.
+        if ((state.tab || "ticker") !== "ticker" && window.ladeVapi) window.ladeVapi(t.el);
         // Ticker-iframe lazy laden (nur beim ersten Anzeigen) und beim
         // Teamwechsel frische Daten holen; Ziel = angepinntes Spiel
         // oder Liga-Ansicht
@@ -1671,7 +1686,7 @@
           heuteRow.innerHTML = '<div class="keinspiel">ℹ️ Im Zeitraum ± 7 Tagen findet kein Spiel der selektierten Mannschaft statt.</div>';
           heuteRow.style.display = "block";
           if (frame) {
-            const ligaSrc = pinAktiv ? pinOf(pk) : (fr ? (TICKER_BASE + fr.series) : targetSrc(t));
+            const ligaSrc = pinAktiv ? pinOf(pk) : (fr ? tickerSeriesUrl(fr.series) : targetSrc(t));
             frame.style.display = "";
             if (frame.src !== ligaSrc && frame.src !== "about:blank") frame.src = ligaSrc;
             if (!frame.src || frame.src === "about:blank") frame.src = ligaSrc;
@@ -3029,15 +3044,30 @@
         renderWettbewerbRow();
         updateSuchErgebnisse();
       }
+      // Ohne Verbindung liefert der Service Worker den zuletzt geladenen
+      // Index mit der Kennung X-Asv-Offline. Date = wann er geladen wurde.
+      function zeigeOfflineHinweis(antwort) {
+        const el = document.getElementById("offlineHinweis");
+        const offline = antwort.headers.get("X-Asv-Offline") === "1";
+        if (offline) {
+          const stand = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+            .format(new Date(antwort.headers.get("Date") || Date.now()));
+          el.textContent = "📴 Keine Verbindung · Stand: " + stand + " Uhr";
+        }
+        el.style.display = offline ? "" : "none";
+        fixiereTicker(); // Hinweis verschiebt den Ticker nach unten
+      }
       function refreshTickerIndex() {
         if (tickerIndexLaden) return;
         tickerIndexLaden = true;
-        // Cache-Buster-Parameter: der Service Worker bedient same-origin-
-        // GETs sonst aus seinem Cache (stale-while-revalidate) - so geht
-        // der 10-Minuten-Abruf immer frisch ins Netz.
+        // Der Service Worker laedt den Index immer frisch aus dem Netz und
+        // behaelt genau eine Kopie fuer den Offline-Fall. ?t= umgeht nur
+        // noch den HTTP-Cache des Browsers.
         fetch(TICKERS_URL + "?t=" + Date.now(), { headers: { Accept: "application/json" } })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => { if (data) parseTickerIndex(data); })
+          .then((r) => {
+            if (!r.ok) return;
+            return r.json().then((data) => { parseTickerIndex(data); zeigeOfflineHinweis(r); });
+          })
           .catch(() => { /* Netz weg: alter Stand bleibt, naechster Versuch in 3 Min */ })
           .finally(() => { tickerIndexLaden = false; });
       }
@@ -3058,6 +3088,7 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refreshTickerIndex();
       });
+      window.addEventListener("online", refreshTickerIndex);
 
       // ---------------- Fallback, falls Einbetten gesperrt ----------------
       setTimeout(() => {
@@ -3068,10 +3099,10 @@
       }, 5000);
     </script>
 
-    <!-- BVV-Schnittstelle: füllt alle .vapi-Container automatisch.
-         Eigener Loader (v64): das offizielle BVV-Widget schickt ALLE Container in
-         EINEM POST - der BVV lehnt mehr als 50 Unteranfragen mit HTTP 400 ab,
-         deshalb stückeln wir selbst in Batches und rendern wie das Widget. -->
+    <!-- BVV-Schnittstelle: füllt die .vapi-Container (Spielplan/Tabelle).
+         Eigener Loader (v64) statt des offiziellen BVV-Widgets. Seit v111 wird
+         nur noch die angezeigte Mannschaft geladen, nicht mehr alle beim Start.
+         Achtung: Der BVV lehnt mehr als 50 Unteranfragen pro POST mit HTTP 400 ab. -->
     <script>
     (function () {
       var KEY = "ff8671c3-ef58-433d-93c5-0f1e580c4347";
@@ -3099,46 +3130,44 @@
           try { window[e.getAttribute("data-callback")](e); } catch (err) { }
         }
       }
-      function sendBatch(elements, done) {
-        var config = { key: KEY, subs: [] };
-        for (var i = 0; i < elements.length; i++) config.subs.push(elementConfig(elements[i]));
+      function meldung(elements, text) {
+        elements.forEach(function (e) { render(e, '<div class="vapi-meldung">' + text + '</div>'); });
+      }
+      function ladeCss() {
+        if (document.getElementById("vapiCss")) return;
+        var css = document.createElement("link");
+        css.id = "vapiCss";
+        css.href = BASE + "vapi.css?v=1";
+        css.rel = "stylesheet";
+        document.body.appendChild(css);
+      }
+      // Laedt alle noch nicht geladenen Container unterhalb von root.
+      // Nach einem Fehler versucht es der naechste Aufruf erneut.
+      window.ladeVapi = function (root) {
+        var elements = Array.prototype.slice.call(root.querySelectorAll(".vapi:not([data-geladen])"));
+        if (elements.length === 0) return;
+        ladeCss();
+        elements.forEach(function (e) { e.setAttribute("data-geladen", "1"); });
+        meldung(elements, "Wird geladen …");
+        function fehler() {
+          meldung(elements, "Daten sind derzeit nicht verfügbar.");
+          elements.forEach(function (e) { e.removeAttribute("data-geladen"); });
+        }
         var xhr = new XMLHttpRequest();
         xhr.open("POST", BASE + "data.json.php", true);
         xhr.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
         xhr.responseType = "json";
+        xhr.timeout = 20000;
         xhr.onload = function () {
-          if (xhr.status === 200 && xhr.response && xhr.response.subs) {
-            for (var i = 0; i < elements.length; i++) {
-              if (xhr.response.subs[i]) render(elements[i], xhr.response.subs[i].content);
-            }
-          } else {
-            for (var i2 = 0; i2 < elements.length; i2++) {
-              render(elements[i2], '<div class="vapi-meldung">Daten sind derzeit nicht verfügbar.</div>');
-            }
-          }
-          done();
+          var subs = xhr.status === 200 && xhr.response && xhr.response.subs;
+          if (!subs || !elements.every(function (e, i) { return subs[i]; })) { fehler(); return; }
+          elements.forEach(function (e, i) { render(e, subs[i].content); });
         };
-        xhr.onerror = function () { done(); };
-        try { xhr.send("data=" + encodeURIComponent(JSON.stringify(config))); } catch (e2) { done(); }
-      }
-      function init() {
-        var elements = Array.prototype.slice.call(document.getElementsByClassName("vapi"));
-        if (elements.length === 0) return;
-        var css = document.createElement("link");
-        css.href = BASE + "vapi.css?v=1";
-        css.rel = "stylesheet";
-        document.body.appendChild(css);
-        var BATCH = 40; // BVV lehnt >50 Unteranfragen pro POST ab (HTTP 400)
-        var idx = 0;
-        (function next() {
-          if (idx >= elements.length) return;
-          var batch = elements.slice(idx, idx + BATCH);
-          idx += BATCH;
-          sendBatch(batch, next);
-        })();
-      }
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, false);
-      else init();
+        xhr.onerror = fehler;
+        xhr.ontimeout = fehler;
+        xhr.send("data=" + encodeURIComponent(JSON.stringify({ key: KEY, subs: elements.map(elementConfig) })));
+      };
+      showEntry(); // Reiter Spielplan/Tabelle schon beim Start offen
     })();
     </script>
     <!-- PWA: Service Worker registrieren (Offline-Start, Installierbarkeit).
