@@ -12,6 +12,18 @@
         "TV 1895 Mömlingen",
         "ASV Dachau"
       ]
+    },
+    {
+      "wettbewerb": "12ad8590-9ed2-4e10-9356-9c296bed5568",
+      "liga": "Regionalliga Süd-Ost Männer",
+      "spiele": 1,
+      "asvTeams": [
+        "ASV Dachau III"
+      ],
+      "gegnerBeispiele": [
+        "SC Freising",
+        "ASV Dachau III"
+      ]
     }
   ]
 }
